@@ -88,16 +88,19 @@
       <div class="presets" id="presets"></div>
     </div></details>
 
+    <details open><summary>Silhouette</summary><div class="sect">
+      <div class="shapes profiles" id="profiles" role="group" aria-label="Side profile"></div>
+      <div id="c-profile"></div>
+    </div></details>
+
+    <details open><summary>Dimensions (mm)</summary><div class="sect" id="c-dim"></div></details>
+
     <details open><summary>Shape &amp; pattern</summary><div class="sect">
       <div class="shapes" id="shapes"></div>
       <div id="c-shape"></div>
       <div class="sub-h">Blend into a second pattern</div>
       <div id="c-blend"></div>
     </div></details>
-
-    <details open><summary>Silhouette</summary><div class="sect" id="c-profile"></div></details>
-
-    <details open><summary>Dimensions (mm)</summary><div class="sect" id="c-dim"></div></details>
 
     <details><summary>Inside &amp; ballast</summary><div class="sect">
       <div id="c-inside"></div>
@@ -201,6 +204,12 @@ const SHAPES = [
   ['weave', 'Weave'], ['waves', 'Ripples'], ['honeycomb', 'Honeycomb'],
 ];
 const SHAPE_NAME = Object.fromEntries(SHAPES);
+const PROFILES = [
+  ['flare', 'Flare', 'Concave flare: the heaviest base'], ['straight', 'Taper', 'Straight taper'],
+  ['scurve', 'S-curve', 'S-curve'], ['shoulder', 'Shoulder', 'Convex shoulder'],
+  ['stepped', 'Stepped', 'Stepped tiers'], ['bottle', 'Bottle', 'Bottle: belly and neck'],
+  ['teardrop', 'Teardrop', 'Teardrop'], ['shouldered', 'Cone', 'Shouldered cone'],
+];
 const BG = '<rect x="3" y="3" width="26" height="26" rx="4" fill="#d8e5de"/>';
 const ST = 'stroke="#3d6b5a" fill="none"';
 const SWATCH = {
@@ -247,10 +256,6 @@ const CTL = {
     { k: 'blendTo', label: 'Fade ends at', hint: '% of height', min: 0, max: 100, step: 1, show: (p) => p.blend !== 'none' },
   ],
   'c-profile': [
-    { k: 'profile', type: 'select', label: 'Side profile', options: [
-      ['flare', 'Concave flare (heaviest base)'], ['straight', 'Straight taper'], ['scurve', 'S-curve'],
-      ['shoulder', 'Convex shoulder'], ['stepped', 'Stepped tiers'], ['bottle', 'Bottle (belly + neck)'],
-      ['teardrop', 'Teardrop'], ['shouldered', 'Shouldered cone']] },
     { k: 'steps', label: 'Tiers', min: 2, max: 8, step: 1, show: (p) => p.profile === 'stepped' },
     { k: 'belly', label: 'Belly / shoulder width', hint: 'mm', min: 30, max: 300, step: 1, show: bottleish },
     { k: 'lean', label: 'Lean', hint: 'mm sideways at the top', min: -60, max: 60, step: 1 },
@@ -352,6 +357,7 @@ for (const c of Object.values(CTL).flat()) {
   if (c.type === 'select') ENUMS[c.k] = c.options.map(([v]) => v);
 }
 ENUMS.shape = SHAPES.map(([k]) => k);
+ENUMS.profile = PROFILES.map(([k]) => k);
 function clean(k, v) {
   if (RANGE[k]) { const [lo, hi] = RANGE[k]; v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : P[k]; }
   if (ENUMS[k]) return ENUMS[k].includes(v) ? v : DEFAULTS[k];
@@ -380,6 +386,22 @@ for (const [key, label] of SHAPES) {
   shapeHost.appendChild(b);
 }
 
+// silhouette picker: side view drawn from the same function that shapes the vase
+const profileHost = $('profiles');
+for (const [key, label, title] of PROFILES) {
+  const p = { profile: key, footprint: 100, topOuter: 56, belly: 128, steps: 4 };
+  const N = 120, pts = [];
+  for (let i = 0; i <= N; i++) { const t = i / N; pts.push([V.silhouette(p, t), t]); }
+  const max = Math.max(...pts.map(([r]) => r));
+  const X = (r, side) => (16 + side * (r / max) * 12).toFixed(1), Y = (t) => (37 - t * 33).toFixed(1);
+  const right = pts.map(([r, t]) => `${X(r, 1)},${Y(t)}`), left = pts.slice().reverse().map(([r, t]) => `${X(r, -1)},${Y(t)}`);
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.profile = key; b.title = title;
+  b.innerHTML = `<svg width="32" height="40" viewBox="0 0 32 40" aria-hidden="true"><path d="M${right.join('L')}L${left.join('L')}Z" fill="#d8e5de" stroke="#3d6b5a" stroke-width="1.2" stroke-linejoin="round"/></svg>${label}`;
+  b.addEventListener('click', () => set('profile', key));
+  profileHost.appendChild(b);
+}
+
 // looks
 for (const [name, cfg] of PRESETS) {
   const b = document.createElement('button');
@@ -396,6 +418,7 @@ function applyDesign(cfg) {
 function syncUI() {
   for (const c of controlsList) c.sync();
   for (const b of shapeHost.children) b.setAttribute('aria-pressed', b.dataset.shape === P.shape);
+  for (const b of profileHost.children) b.setAttribute('aria-pressed', b.dataset.profile === P.profile);
 }
 
 // ---------------------------------------------------------------- scene
