@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geometric Vase Generator</title>
+<style>
+  :root {
+    --bg: #f4f1ec; --panel: #ffffff; --ink: #1f1d1a; --muted: #6d675f; --line: #e3ddd4;
+    --accent: #3d6b5a; --soft: #e8f0ec; --good: #2f7d4f; --warn: #a86a12; --bad: #b83a3a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  .app { display: grid; grid-template-columns: 380px 1fr; height: 100%; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 18px 18px 40px; }
+  h1 { font-size: 18px; margin: 0 0 2px; }
+  .sub { color: var(--muted); margin: 0 0 10px; font-size: 13px; }
+  details { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); list-style: none; display: flex; justify-content: space-between; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-size: 15px; line-height: 1; }
+  details[open] > summary::after { content: "–"; }
+  summary:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sect { padding-top: 6px; }
+  .row { display: grid; grid-template-columns: 1fr 104px 64px; align-items: center; gap: 8px; margin: 7px 0; }
+  .row.sel { grid-template-columns: 1fr 190px; }
+  .row.chk { grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
+  .row[hidden] { display: none; }
+  .row label { font-size: 13px; }
+  .row small, .hint { display: block; color: var(--muted); font-size: 11.5px; }
+  .hint { margin: 4px 0; }
+  .sub-h { font-size: 12px; font-weight: 600; margin: 12px 0 2px; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=number], input[type=text] { width: 64px; padding: 4px 5px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  input[type=text] { width: 100%; }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 2px 0 0; }
+  input[type=color] { width: 44px; height: 28px; border: 1px solid var(--line); border-radius: 6px; padding: 1px; background: #fff; }
+  select { padding: 5px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; width: 100%; }
+  .shapes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 6px; }
+  .shapes button { border: 1px solid var(--line); background: #faf8f5; border-radius: 8px; padding: 6px 2px 4px; cursor: pointer; font: inherit; font-size: 12px; color: var(--ink); }
+  .shapes button svg { display: block; margin: 0 auto 2px; }
+  .shapes button[aria-pressed=true] { border-color: var(--accent); background: var(--soft); box-shadow: inset 0 0 0 1px var(--accent); }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  .chip { border: 1px solid var(--line); background: #faf8f5; border-radius: 999px; padding: 4px 11px; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--ink); }
+  .chip:hover { border-color: var(--accent); }
+  .btns { display: flex; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; font-weight: 600; }
+  .btn.ghost { background: #fff; color: var(--accent); }
+  .btn.small { padding: 4px 9px; font-size: 12.5px; font-weight: 500; }
+  .saved { list-style: none; margin: 6px 0 0; padding: 0; }
+  .saved li { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .saved li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .notes { font-size: 12.5px; margin: 6px 0 0; padding-left: 18px; }
+  .notes li { margin: 5px 0; }
+  .callout { background: var(--soft); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; margin: 8px 0; }
+  main { position: relative; overflow: hidden; }
+  #view { width: 100%; height: 100%; display: block; }
+  .stats { position: absolute; top: 14px; right: 14px; width: 290px; max-height: calc(100% - 80px); overflow-y: auto; background: rgba(255,255,255,.95); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13px; }
+  .stats h2 { margin: 10px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .stats h2:first-child { margin-top: 0; }
+  .stats dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; margin: 0; }
+  .stats dt { color: var(--muted); } .stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; border-radius: 4px; background: #eee; overflow: hidden; margin: 4px 0; }
+  .bar i { display: block; height: 100%; }
+  .verdict { font-weight: 600; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .warn { color: var(--bad); font-size: 12px; margin-top: 5px; }
+  .viewopts { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 12px; flex-wrap: wrap; background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+  .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 6px 12px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 860px) { .app { grid-template-columns: 1fr; grid-template-rows: 55vh auto; } main { grid-row: 1; } aside { grid-row: 2; } .stats { width: 230px; font-size: 12px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script src="vase.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1>Geometric Vase Generator</h1>
+    <p class="sub">A geometric outside, a stem-friendly inside, and a heavy base so it won't tip.</p>
+
+    <details open><summary>Start from a look</summary><div class="sect">
+      <div class="presets" id="presets"></div>
+    </div></details>
+
+    <details open><summary>Shape &amp; pattern</summary><div class="sect">
+      <div class="shapes" id="shapes"></div>
+      <div id="c-shape"></div>
+      <div class="sub-h">Blend into a second pattern</div>
+      <div id="c-blend"></div>
+    </div></details>
+
+    <details open><summary>Silhouette</summary><div class="sect" id="c-profile"></div></details>
+
+    <details open><summary>Dimensions (mm)</summary><div class="sect" id="c-dim"></div></details>
+
+    <details><summary>Inside &amp; ballast</summary><div class="sect">
+      <div id="c-inside"></div>
+      <div class="callout" id="pocketInfo" hidden></div>
+    </div></details>
+
+    <details><summary>Stems &amp; stem insert</summary><div class="sect">
+      <div id="c-stems"></div>
+      <div class="btns"><button class="btn small" id="fit">Fit vase to these stems</button></div>
+      <p class="hint" id="fitInfo"></p>
+      <div class="sub-h">Stem insert</div>
+      <p class="hint">A printed grid that sits in the opening and keeps stems upright and spread out.</p>
+      <div id="c-insert"></div>
+      <p class="hint" id="insertInfo"></p>
+      <div class="btns"><button class="btn small ghost" id="insertStl">Download insert STL</button></div>
+    </div></details>
+
+    <details><summary>Stability</summary><div class="sect" id="c-stab"></div></details>
+
+    <details><summary>Printer &amp; preview</summary><div class="sect">
+      <div id="c-printer"></div>
+      <div class="sub-h">Colour &amp; finish</div>
+      <div id="c-look"></div>
+    </div></details>
+
+    <details><summary>Print notes</summary><div class="sect"><ul class="notes" id="notes"></ul></div></details>
+
+    <details><summary>Save &amp; share</summary><div class="sect">
+      <div class="row sel"><label for="saveName">Name</label><input type="text" id="saveName" placeholder="My vase"></div>
+      <div class="btns">
+        <button class="btn small" id="save">Save design</button>
+        <button class="btn small ghost" id="share">Copy share link</button>
+      </div>
+      <ul class="saved" id="saved"></ul>
+      <p class="hint">Designs are saved in this browser. The share link holds every setting.</p>
+    </div></details>
+
+    <div class="btns">
+      <button class="btn" id="stl">Download vase STL</button>
+    </div>
+  </aside>
+
+  <main>
+    <canvas id="view" aria-label="3D preview of the vase"></canvas>
+    <div class="stats" id="stats" aria-live="polite"></div>
+    <div class="viewopts">
+      <label><input type="checkbox" id="section"> Cut-away</label>
+      <label><input type="checkbox" id="stemsVis" checked> Stems</label>
+      <label><input type="checkbox" id="bedVis" checked> Print volume</label>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { toCreasedNormals, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const V = window.Vase;
+const $ = (id) => document.getElementById(id);
+
+// ---------------------------------------------------------------- settings
+const DEFAULTS = {
+  shape: 'polygon', sides: 6, depth: 25, rows: 7, twist: 30, pitch: 24, jitter: 0, seed: 1,
+  blend: 'none', blendFrom: 35, blendTo: 65,
+  profile: 'flare', steps: 4, belly: 150, lean: 0, wobble: 0,
+  innerDiameter: 70, height: 250, footprint: 140, topOuter: 90, wall: 3, base: 25,
+  hollow: false, pocket: false, ballast: '4.6', pocketFloor: 3, pocketRoof: 3,
+  stemCount: 12, stemD: 7, stemLength: 600, showInsert: false, holeD: 10,
+  baseInfill: 100, bodyInfill: 15, water: 60, flowerMass: 400, flowerHeight: 350, material: '1.24',
+  printer: 'bambu', bedX: 256, bedY: 256, bedZ: 256, flow: 15,
+  finish: 'matte', color: '#7fa898', color2: '#d9c79a',
+};
+const P = { ...DEFAULTS };
+// settings that belong to the user's setup, not the design: kept when a look is applied
+const SETUP = ['stemCount', 'stemD', 'stemLength', 'showInsert', 'holeD', 'baseInfill', 'bodyInfill', 'water',
+  'flowerMass', 'flowerHeight', 'material', 'printer', 'bedX', 'bedY', 'bedZ', 'flow', 'finish', 'color', 'color2', 'ballast'];
+
+const PRESETS = [
+  ['Rose vase', { pocket: true }],
+  ['Origami chevron', { shape: 'chevron', sides: 8, depth: 14, pitch: 34, twist: 0, profile: 'straight', innerDiameter: 60, height: 220, footprint: 112, topOuter: 104 }],
+  ['Spiral bottle', { shape: 'fluted', sides: 30, depth: 9, twist: 210, profile: 'bottle', innerDiameter: 44, height: 250, footprint: 96, belly: 128, topOuter: 62 }],
+  ['Swoosh', { shape: 'swoosh', sides: 30, depth: 7, twist: 0, profile: 'bottle', innerDiameter: 40, height: 250, footprint: 92, belly: 132, topOuter: 58 }],
+  ['Lattice', { shape: 'lattice', sides: 22, depth: 9, pitch: 16, twist: 0, profile: 'teardrop', innerDiameter: 40, height: 240, footprint: 104, belly: 150, topOuter: 58 }],
+  ['Diamond scales', { shape: 'diamond', sides: 20, depth: 11, pitch: 18, twist: 0, profile: 'bottle', innerDiameter: 44, height: 250, footprint: 96, belly: 124, topOuter: 62 }],
+  ['Low-poly gem', { shape: 'faceted', sides: 6, rows: 4, jitter: 60, seed: 4, twist: 0, profile: 'teardrop', innerDiameter: 44, height: 190, footprint: 104, belly: 126, topOuter: 66, base: 22 }],
+  ['Pleated', { shape: 'pleated', sides: 44, depth: 7, twist: 0, profile: 'shouldered', innerDiameter: 44, height: 250, footprint: 112, belly: 148, topOuter: 62 }],
+  ['Voronoi', { shape: 'voronoi', sides: 9, depth: 8, pitch: 34, twist: 0, profile: 'scurve', innerDiameter: 60, height: 240, footprint: 130, topOuter: 92, seed: 5 }],
+  ['Basket weave', { shape: 'weave', sides: 10, depth: 7, pitch: 30, twist: 0, profile: 'straight', innerDiameter: 70, height: 220, footprint: 130, topOuter: 112 }],
+  ['Ripples', { shape: 'waves', sides: 5, depth: 8, pitch: 22, twist: 0, profile: 'flare', innerDiameter: 60, height: 250, footprint: 136, topOuter: 86 }],
+  ['Honeycomb', { shape: 'honeycomb', sides: 14, depth: 8, pitch: 22, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 230, footprint: 118, belly: 140, topOuter: 74 }],
+  ['Plain to ribs', { shape: 'round', blend: 'pleated', blendFrom: 30, blendTo: 55, sides: 36, depth: 7, twist: 0, profile: 'scurve', innerDiameter: 60, height: 250, footprint: 130, topOuter: 86 }],
+  ['Organic lean', { shape: 'fluted', sides: 24, depth: 8, twist: 120, lean: 18, wobble: 14, profile: 'teardrop', innerDiameter: 46, height: 220, footprint: 112, belly: 136, topOuter: 64 }],
+];
+
+const SHAPES = [
+  ['round', 'Round'], ['polygon', 'Polygon'], ['faceted', 'Faceted'], ['star', 'Star'],
+  ['fluted', 'Fluted'], ['pleated', 'Pleated'], ['sawtooth', 'Sawtooth'], ['swoosh', 'Swoosh'],
+  ['chevron', 'Origami'], ['diamond', 'Diamond'], ['lattice', 'Lattice'], ['voronoi', 'Voronoi'],
+  ['weave', 'Weave'], ['waves', 'Ripples'], ['honeycomb', 'Honeycomb'],
+];
+const SHAPE_NAME = Object.fromEntries(SHAPES);
+const BG = '<rect x="3" y="3" width="26" height="26" rx="4" fill="#d8e5de"/>';
+const ST = 'stroke="#3d6b5a" fill="none"';
+const SWATCH = {
+  chevron: `${BG}<path d="M3 9l6.5-4 6.5 4 6.5-4 6.5 4M3 17l6.5-4 6.5 4 6.5-4 6.5 4M3 25l6.5-4 6.5 4 6.5-4 6.5 4M9.5 3v26M22.5 3v26" ${ST} stroke-width="1.2"/>`,
+  diamond: `${BG}<path d="M3 3l26 26M3 16l13 13M16 3l13 13M29 3L3 29M29 16L16 29M16 3L3 16" ${ST} stroke-width="1.2"/><g fill="#3d6b5a"><circle cx="16" cy="9.5" r="1.4"/><circle cx="16" cy="22.5" r="1.4"/><circle cx="9.5" cy="16" r="1.4"/><circle cx="22.5" cy="16" r="1.4"/></g>`,
+  lattice: `${BG}<path d="M3 3l26 26M3 16l13 13M16 3l13 13M29 3L3 29M29 16L16 29M16 3L3 16" ${ST} stroke-width="2.2"/>`,
+  swoosh: `${BG}<path d="M7 3v26M11 3v26M15 3v26M19 3v26M23 3v26M27 3v26" ${ST} stroke-width="1.1"/><path d="M3 29c6-2 14-10 22-26h4v6C21 20 13 27 9 29z" fill="#d8e5de" stroke="#3d6b5a" stroke-width="1"/>`,
+  voronoi: `${BG}<path d="M3 11l7-2 5 5-2 7-6 2-4-1M10 9l3-6M15 14l7-3 3 5-3 7-6 0-3-2M22 11l2-8M25 16h4M22 23l2 6M13 21l-3 8" ${ST} stroke-width="1.4"/>`,
+  weave: `${BG}<g fill="#9dbcae" stroke="#3d6b5a" stroke-width=".8"><rect x="4" y="4" width="11" height="5" rx="2"/><rect x="17" y="17" width="11" height="5" rx="2"/><rect x="17" y="4" width="5" height="11" rx="2"/><rect x="4" y="17" width="5" height="11" rx="2"/><rect x="23" y="4" width="5" height="11" rx="2"/><rect x="10" y="17" width="5" height="11" rx="2"/><rect x="4" y="10" width="11" height="5" rx="2"/><rect x="17" y="23" width="11" height="5" rx="2"/></g>`,
+  waves: `${BG}<path d="M3 8c4-3 8 3 13 0s9-3 13 0M3 14c4-3 8 3 13 0s9-3 13 0M3 20c4-3 8 3 13 0s9-3 13 0M3 26c4-3 8 3 13 0s9-3 13 0" ${ST} stroke-width="1.5"/>`,
+  honeycomb: `${BG}<path d="M9 4l4 2.5v5L9 14l-4-2.5v-5zM19 4l4 2.5v5L19 14l-4-2.5v-5zM14 13l4 2.5v5L14 23l-4-2.5v-5zM24 13l4 2.5v5L24 23l-4-2.5v-5zM4 13l4 2.5v5L4 23M9 22l4 2.5V29M19 22l4 2.5V29" ${ST} stroke-width="1.2"/>`,
+};
+
+// name, bed X, Y, max Z (mm), typical average flow (mm^3/s)
+const PRINTERS = {
+  bambu: ['Bambu Lab X1 / P1 / A1 (256³)', 256, 256, 256, 15],
+  a1mini: ['Bambu Lab A1 mini (180³)', 180, 180, 180, 12],
+  h2d: ['Bambu Lab H2D (325×320×325)', 325, 320, 325, 18],
+  mk4: ['Prusa MK4 (250×210×220)', 250, 210, 220, 12],
+  core: ['Prusa Core One (250×220×270)', 250, 220, 270, 15],
+  xl: ['Prusa XL (360³)', 360, 360, 360, 15],
+  ender: ['Creality Ender-3 V3 (220×220×250)', 220, 220, 250, 12],
+  k1: ['Creality K1 (220³)', 220, 220, 220, 15],
+  custom: ['Custom', 0, 0, 0, 0],
+};
+
+const has = (...list) => (p) => list.includes(p.shape) || list.includes(p.blend);
+const bottleish = (p) => ['bottle', 'teardrop', 'shouldered'].includes(p.profile);
+const shapeOpts = [['none', 'None'], ...SHAPES];
+
+const CTL = {
+  'c-shape': [
+    { k: 'sides', label: 'Sides / ribs / cells', min: 3, max: 64, step: 1, show: (p) => p.shape !== 'round' || p.blend !== 'none' },
+    { k: 'depth', label: 'Relief depth', hint: '% of radius', min: 2, max: 60, step: 1, show: (p) => !['round', 'polygon', 'faceted'].includes(p.shape) || !['none', 'round', 'polygon', 'faceted'].includes(p.blend) },
+    { k: 'pitch', label: 'Pattern height', hint: 'mm per repeat', min: 6, max: 80, step: 1, show: has('chevron', 'diamond', 'lattice', 'voronoi', 'weave', 'waves', 'honeycomb') },
+    { k: 'rows', label: 'Facet rows', min: 2, max: 20, step: 1, show: (p) => p.shape === 'faceted' && p.blend === 'none' },
+    { k: 'jitter', label: 'Irregularity %', hint: 'randomise facets', min: 0, max: 100, step: 5, show: (p) => p.shape === 'faceted' && p.blend === 'none' },
+    { k: 'seed', label: 'Random seed', min: 1, max: 99, step: 1, show: (p) => (p.shape === 'faceted' && p.jitter > 0) || has('voronoi')(p) },
+    { k: 'twist', label: 'Twist', hint: 'degrees, bottom to top', min: -360, max: 360, step: 5 },
+  ],
+  'c-blend': [
+    { k: 'blend', type: 'select', label: 'Top pattern', options: shapeOpts },
+    { k: 'blendFrom', label: 'Fade starts at', hint: '% of height', min: 0, max: 100, step: 1, show: (p) => p.blend !== 'none' },
+    { k: 'blendTo', label: 'Fade ends at', hint: '% of height', min: 0, max: 100, step: 1, show: (p) => p.blend !== 'none' },
+  ],
+  'c-profile': [
+    { k: 'profile', type: 'select', label: 'Side profile', options: [
+      ['flare', 'Concave flare (heaviest base)'], ['straight', 'Straight taper'], ['scurve', 'S-curve'],
+      ['shoulder', 'Convex shoulder'], ['stepped', 'Stepped tiers'], ['bottle', 'Bottle (belly + neck)'],
+      ['teardrop', 'Teardrop'], ['shouldered', 'Shouldered cone']] },
+    { k: 'steps', label: 'Tiers', min: 2, max: 8, step: 1, show: (p) => p.profile === 'stepped' },
+    { k: 'belly', label: 'Belly / shoulder width', hint: 'mm', min: 30, max: 300, step: 1, show: bottleish },
+    { k: 'lean', label: 'Lean', hint: 'mm sideways at the top', min: -60, max: 60, step: 1 },
+    { k: 'wobble', label: 'Organic wobble %', hint: 'uneven, hand-made bulge', min: 0, max: 40, step: 1 },
+  ],
+  'c-dim': [
+    { k: 'innerDiameter', label: 'Inner diameter', hint: 'the stem opening', min: 20, max: 200, step: 1 },
+    { k: 'height', label: 'Height', min: 60, max: 500, step: 1 },
+    { k: 'footprint', label: 'Footprint width', hint: 'narrowest width at the base', min: 30, max: 300, step: 1 },
+    { k: 'topOuter', label: 'Top outer width', hint: 'neck width on bottles', min: 30, max: 300, step: 1 },
+    { k: 'wall', label: 'Min wall', min: 1.2, max: 15, step: 0.2 },
+    { k: 'base', label: 'Solid base thickness', hint: 'the weight under the cavity', min: 2, max: 120, step: 1 },
+  ],
+  'c-inside': [
+    { k: 'hollow', type: 'check', label: 'Hollow sides', hint: 'the inside follows the outside at the wall thickness: much less plastic, and the weight stays in the base' },
+    { k: 'pocket', type: 'check', label: 'Ballast pocket in the base', hint: 'a sealed hollow you fill with steel shot or sand mid-print' },
+    { k: 'ballast', type: 'select', label: 'Fill with', show: (p) => p.pocket, options: [
+      ['4.6', 'Steel shot / BBs (4.6 g/cm³)'], ['1.6', 'Dry sand (1.6 g/cm³)'], ['2.0', 'Fine gravel (2.0 g/cm³)'], ['0', 'Leave empty']] },
+    { k: 'pocketFloor', label: 'Pocket floor', hint: 'mm', min: 1, max: 10, step: 0.2, show: (p) => p.pocket },
+    { k: 'pocketRoof', label: 'Pocket roof', hint: 'mm', min: 1, max: 10, step: 0.2, show: (p) => p.pocket },
+  ],
+  'c-stems': [
+    { k: 'stemCount', label: 'Number of stems', min: 1, max: 60, step: 1 },
+    { k: 'stemD', label: 'Stem thickness', hint: 'mm; roses ≈ 6–8', min: 2, max: 20, step: 0.5 },
+    { k: 'stemLength', label: 'Stem length', hint: 'mm, cut length', min: 150, max: 1200, step: 10 },
+  ],
+  'c-insert': [
+    { k: 'showInsert', type: 'check', label: 'Show insert on the vase' },
+    { k: 'holeD', label: 'Hole diameter', hint: 'mm', min: 4, max: 30, step: 0.5 },
+  ],
+  'c-stab': [
+    { k: 'material', type: 'select', label: 'Material', options: [['1.24', 'PLA (1.24 g/cm³)'], ['1.27', 'PETG (1.27 g/cm³)'], ['1.07', 'ASA (1.07 g/cm³)'], ['1.15', 'Resin (1.15 g/cm³)']] },
+    { k: 'baseInfill', label: 'Base infill %', hint: 'or set bottom shell = base', min: 0, max: 100, step: 5 },
+    { k: 'bodyInfill', label: 'Body infill %', min: 0, max: 100, step: 5, show: (p) => !p.hollow },
+    { k: 'water', label: 'Water level %', min: 0, max: 100, step: 5 },
+    { k: 'flowerMass', label: 'Bouquet mass', hint: 'g; a long-stem rose ≈ 35 g', min: 0, max: 2000, step: 10 },
+    { k: 'flowerHeight', label: 'Stems above rim', hint: 'mm', min: 0, max: 900, step: 10 },
+  ],
+  'c-printer': [
+    { k: 'printer', type: 'select', label: 'Printer', options: Object.entries(PRINTERS).map(([k, v]) => [k, v[0]]) },
+    { k: 'bedX', label: 'Bed X', hint: 'mm', min: 100, max: 600, step: 1, show: (p) => p.printer === 'custom' },
+    { k: 'bedY', label: 'Bed Y', hint: 'mm', min: 100, max: 600, step: 1, show: (p) => p.printer === 'custom' },
+    { k: 'bedZ', label: 'Max height', hint: 'mm', min: 100, max: 600, step: 1, show: (p) => p.printer === 'custom' },
+    { k: 'flow', label: 'Average flow', hint: 'mm³/s, for the time estimate', min: 3, max: 40, step: 1 },
+  ],
+  'c-look': [
+    { k: 'finish', type: 'select', label: 'Finish', options: [['matte', 'Matte'], ['silk', 'Silk'], ['marble', 'Marble'], ['dual', 'Dual-colour silk'], ['gradient', 'Gradient (bottom to top)']] },
+    { k: 'color', type: 'color', label: 'Colour' },
+    { k: 'color2', type: 'color', label: 'Second colour', show: (p) => ['marble', 'dual', 'gradient'].includes(p.finish) },
+  ],
+};
+
+// ---------------------------------------------------------------- controls
+const controlsList = [];
+for (const [hostId, list] of Object.entries(CTL)) {
+  const host = $(hostId);
+  for (const c of list) {
+    const row = document.createElement('div');
+    const id = 'in-' + c.k;
+    const hint = c.hint ? `<small>${c.hint}</small>` : '';
+    let sync;
+    if (c.type === 'select') {
+      row.className = 'row sel';
+      row.innerHTML = `<label for="${id}">${c.label}${hint}</label><select id="${id}">${c.options.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`;
+      const el = row.querySelector('select');
+      el.addEventListener('change', () => set(c.k, el.value));
+      sync = () => { el.value = P[c.k]; };
+    } else if (c.type === 'check') {
+      row.className = 'row chk';
+      row.innerHTML = `<input type="checkbox" id="${id}"><label for="${id}">${c.label}${hint}</label>`;
+      const el = row.querySelector('input');
+      el.addEventListener('change', () => set(c.k, el.checked));
+      sync = () => { el.checked = !!P[c.k]; };
+    } else if (c.type === 'color') {
+      row.className = 'row sel';
+      row.innerHTML = `<label for="${id}">${c.label}</label><input type="color" id="${id}">`;
+      const el = row.querySelector('input');
+      el.addEventListener('input', () => set(c.k, el.value));
+      sync = () => { el.value = P[c.k]; };
+    } else {
+      row.className = 'row';
+      row.innerHTML = `<label for="${id}">${c.label}${hint}</label>
+        <input type="range" id="${id}" min="${c.min}" max="${c.max}" step="${c.step}">
+        <input type="number" aria-label="${c.label}" min="${c.min}" max="${c.max}" step="${c.step}">`;
+      const [range, num] = row.querySelectorAll('input');
+      range.addEventListener('input', () => set(c.k, +range.value));
+      num.addEventListener('change', () => set(c.k, +num.value));
+      sync = () => { range.value = P[c.k]; num.value = P[c.k]; };
+    }
+    c.sync = () => { sync(); row.hidden = c.show ? !c.show(P) : false; };
+    host.appendChild(row);
+    controlsList.push(c);
+  }
+}
+
+const RANGE = {}, ENUMS = {};
+for (const c of Object.values(CTL).flat()) {
+  if (!c.type) RANGE[c.k] = [c.min, c.max];
+  if (c.type === 'select') ENUMS[c.k] = c.options.map(([v]) => v);
+}
+ENUMS.shape = SHAPES.map(([k]) => k);
+function clean(k, v) {
+  if (RANGE[k]) { const [lo, hi] = RANGE[k]; v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : P[k]; }
+  if (ENUMS[k]) return ENUMS[k].includes(v) ? v : DEFAULTS[k];
+  return v;
+}
+function set(k, v) {
+  P[k] = clean(k, v);
+  if (k === 'printer' && PRINTERS[v][1]) [, P.bedX, P.bedY, P.bedZ, P.flow] = PRINTERS[v];
+  schedule();
+}
+
+// shape picker
+const shapeHost = $('shapes');
+for (const [key, label] of SHAPES) {
+  let icon = SWATCH[key];
+  if (!icon) {
+    const r = V.iconOutline(key, key === 'fluted' || key === 'pleated' ? 12 : 6, 0.3);
+    const max = Math.max(...r), N = r.length;
+    const d = r.map((v, i) => { const a = (i / N) * Math.PI * 2; return `${i ? 'L' : 'M'}${(16 + 13 * v / max * Math.cos(a)).toFixed(1)},${(16 - 13 * v / max * Math.sin(a)).toFixed(1)}`; }).join('') + 'Z';
+    icon = `<path d="${d}" fill="#d8e5de" stroke="#3d6b5a" stroke-width="1.3"/><circle cx="16" cy="16" r="5" fill="#fff" stroke="#3d6b5a" stroke-width="1"/>`;
+  }
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.shape = key;
+  b.innerHTML = `<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">${icon}</svg>${label}`;
+  b.addEventListener('click', () => set('shape', key));
+  shapeHost.appendChild(b);
+}
+
+// looks
+for (const [name, cfg] of PRESETS) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'chip'; b.textContent = name;
+  b.addEventListener('click', () => { applyDesign(cfg); requestAnimationFrame(fitCamera); });
+  $('presets').appendChild(b);
+}
+function applyDesign(cfg) {
+  const keep = Object.fromEntries(SETUP.map((k) => [k, P[k]]));
+  Object.assign(P, DEFAULTS, cfg, keep);
+  schedule();
+}
+
+function syncUI() {
+  for (const c of controlsList) c.sync();
+  for (const b of shapeHost.children) b.setAttribute('aria-pressed', b.dataset.shape === P.shape);
+}
+
+// ---------------------------------------------------------------- scene
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.localClippingEnabled = true;
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf4f1ec);
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 10000);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8ad9e, 1.3));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(300, -400, 700); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 2000 });
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun);
+const fillLight = new THREE.DirectionalLight(0xffffff, 0.7); fillLight.position.set(-400, 300, 200); scene.add(fillLight);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(1200, 64), new THREE.ShadowMaterial({ opacity: 0.18 }));
+ground.receiveShadow = true; scene.add(ground);
+const grid = new THREE.GridHelper(600, 60, 0xcfc6b8, 0xe2dbd0); grid.rotation.x = Math.PI / 2; grid.position.z = 0.05; scene.add(grid);
+
+// print volume outline
+const bedBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x9a8f80, transparent: true, opacity: 0.6 }));
+scene.add(bedBox);
+
+const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); // keeps y >= 0: the half facing the camera is cut away
+const matFront = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.7 });
+const matBack = new THREE.MeshStandardMaterial({ color: 0x3b4c45, roughness: 0.9, side: THREE.BackSide });
+const vaseFront = new THREE.Mesh(new THREE.BufferGeometry(), matFront);
+const vaseBack = new THREE.Mesh(vaseFront.geometry, matBack);
+vaseFront.castShadow = true;
+scene.add(vaseFront, vaseBack);
+
+const waterMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0x6aa6d6, transparent: true, opacity: 0.45, roughness: 0.1, depthWrite: false }));
+scene.add(waterMesh);
+const ballastMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48), new THREE.MeshStandardMaterial({ color: 0x8a8d91, roughness: 0.5, metalness: 0.6 }));
+ballastMesh.rotation.x = Math.PI / 2; scene.add(ballastMesh);
+const comMarker = new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), new THREE.MeshStandardMaterial({ color: 0xd04a3a, depthTest: false }));
+comMarker.renderOrder = 10; scene.add(comMarker);
+
+const insertMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.6 }));
+insertMesh.castShadow = true; scene.add(insertMesh);
+
+const stems = new THREE.Group(); scene.add(stems);
+const stemMat = new THREE.MeshStandardMaterial({ color: 0x4f7d3a, roughness: 0.8 });
+const headMat = new THREE.MeshStandardMaterial({ color: 0xb8323f, roughness: 0.7 });
+const stemGeo = new THREE.CylinderGeometry(1, 1, 1, 8); // unit sizes, scaled per stem
+const headGeo = new THREE.IcosahedronGeometry(1, 1);
+
+$('section').addEventListener('change', (e) => {
+  const on = e.target.checked;
+  for (const m of [matFront, matBack, waterMesh.material, insertMesh.material, ballastMesh.material]) { m.clippingPlanes = on ? [clip] : []; m.needsUpdate = true; }
+});
+$('stemsVis').addEventListener('change', schedule);
+$('bedVis').addEventListener('change', schedule);
+
+// ---------------------------------------------------------------- colour finishes
+const fract = (x) => x - Math.floor(x);
+const h3 = (x, y, z) => fract(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453);
+function noise3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const L = (a, b, t) => a + (b - a) * t;
+  const c = (dx, dy, dz) => h3(xi + dx, yi + dy, zi + dz);
+  return L(L(L(c(0, 0, 0), c(1, 0, 0), u), L(c(0, 1, 0), c(1, 1, 0), u), v),
+    L(L(c(0, 0, 1), c(1, 0, 1), u), L(c(0, 1, 1), c(1, 1, 1), u), v), w);
+}
+const fbm = (x, y, z) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < 4; i++) { s += a * noise3(x * f, y * f, z * f); f *= 2.1; a *= 0.5; } return s; };
+
+function applyFinish(geo, H) {
+  const c1 = new THREE.Color(P.color), c2 = new THREE.Color(P.color2);
+  const silk = P.finish === 'silk' || P.finish === 'dual';
+  Object.assign(matFront, { roughness: silk ? 0.25 : 0.72, metalness: silk ? 0.35 : 0, clearcoat: silk ? 0.4 : 0, vertexColors: true });
+  matFront.needsUpdate = true;
+  const pos = geo.attributes.position, nrm = geo.attributes.normal, n = pos.count;
+  const col = new Float32Array(n * 3);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    let t = 0;
+    if (P.finish === 'marble') {
+      const vein = Math.abs(Math.sin(x * 0.02 + z * 0.035 + 6 * fbm(x * 0.012, y * 0.012, z * 0.012)));
+      t = Math.pow(1 - vein, 6);
+    } else if (P.finish === 'gradient') t = z / H;
+    else if (P.finish === 'dual') t = nrm.getX(i) > 0 ? 1 : 0; // dual silk: one colour on each side
+    tmp.copy(c1).lerp(c2, Math.min(1, Math.max(0, t)));
+    col[3 * i] = tmp.r; col[3 * i + 1] = tmp.g; col[3 * i + 2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+
+// ---------------------------------------------------------------- analysis
+const params = (p) => ({ ...p, depth: p.depth / 100, jitter: p.jitter / 100 });
+
+function analyse(p) {
+  const g = V.build(params(p));
+  const density = +p.material;
+  const pm = V.printedMass(g, { shell: 1.2, baseInfill: p.baseInfill / 100, bodyInfill: p.hollow ? 1 : p.bodyInfill / 100, density, ballast: p.pocket ? +p.ballast : 0 });
+  const w = V.water(g, p.water / 100);
+  const parts = [[pm.grams, pm.comZ, pm.comX], [w.ml, w.comZ, w.comX], [p.flowerMass, p.height + p.flowerHeight * 0.6, g.innerCx(p.height)]];
+  const comb = (list) => { let m = 0, z = 0, x = 0; for (const [mm, zz, xx] of list) { m += mm; z += mm * zz; x += mm * xx; } return { m, z: z / m, x: x / m }; };
+  const empty = comb(parts.slice(0, 1)), filled = comb(parts.slice(0, 2)), all = comb(parts);
+  const tip = (c) => Math.atan(V.minSupport(g.foot, c.x) / c.z) * 180 / Math.PI;
+  return { g, pm, w, empty, filled, all, tipEmpty: tip(empty), tipFilled: tip(filled), tipAll: tip(all) };
+}
+
+// ---------------------------------------------------------------- stem insert
+function buildInsert(g) {
+  const ri = g.innerR(P.height);
+  const lay = V.insertLayout(ri, P.holeD, 2.4);
+  const lip = Math.max(1.5, Math.min(5, g.topRimWidth - 0.6));
+  const disc = new THREE.Shape(); disc.absarc(0, 0, ri + lip, 0, Math.PI * 2, false);
+  for (const [x, y] of lay.centers) { const h = new THREE.Path(); h.absarc(x, y, P.holeD / 2, 0, Math.PI * 2, true); disc.holes.push(h); }
+  const ring = new THREE.Shape(); ring.absarc(0, 0, lay.collarOut, 0, Math.PI * 2, false);
+  const hole = new THREE.Path(); hole.absarc(0, 0, lay.collarIn, 0, Math.PI * 2, true); ring.holes.push(hole);
+  const opts = { bevelEnabled: false, curveSegments: 40 };
+  const top = new THREE.ExtrudeGeometry(disc, { ...opts, depth: 2.4 });
+  const collar = new THREE.ExtrudeGeometry(ring, { ...opts, depth: 10 }); collar.translate(0, 0, -8);
+  const geo = mergeGeometries([top, collar]);
+  geo.deleteAttribute('uv');
+  geo.computeVertexNormals();
+  return { geo, holes: lay.centers, ri, lip };
+}
+
+// ---------------------------------------------------------------- stems preview
+function buildStems(g, insert) {
+  stems.clear();
+  const count = Math.min(P.stemCount, 40);
+  const base = g.base, H = P.height, ri = g.innerR(H), topX = g.innerCx(H);
+  const spots = insert && insert.holes.length ? insert.holes : null;
+  for (let i = 0; i < count; i++) {
+    let hx, hy;
+    if (spots) [hx, hy] = spots[i % spots.length];
+    else { const a = i * 2.39996, r = ri * 0.75 * Math.sqrt((i + 0.5) / count); hx = r * Math.cos(a); hy = r * Math.sin(a); }
+    const rim = new THREE.Vector3(topX + hx, hy, H);
+    const foot = new THREE.Vector3(g.innerCx(base) + hx * 0.3, hy * 0.3, base + 1);
+    const dir = rim.clone().sub(foot).normalize();
+    const zTop = Math.min(base + P.stemLength, H + 1200);
+    const top = foot.clone().addScaledVector(dir, (zTop - foot.z) / dir.z);
+    const L = top.distanceTo(foot);
+    const stem = new THREE.Mesh(stemGeo, stemMat);
+    stem.scale.set(P.stemD / 2, L, P.stemD / 2);
+    stem.position.copy(foot).addScaledVector(dir, L / 2);
+    stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    const head = new THREE.Mesh(headGeo, headMat);
+    head.scale.setScalar(Math.max(10, P.stemD * 2.6));
+    head.position.copy(top);
+    stems.add(stem, head);
+  }
+}
+
+// ---------------------------------------------------------------- update
+let current = null, insertData = null, pending = false;
+function schedule() { if (!pending) { pending = true; requestAnimationFrame(update); } }
+const fmt = (x, d = 0) => Number(x).toLocaleString('en', { maximumFractionDigits: d, minimumFractionDigits: d });
+const pauseZ = (pk) => Math.floor(pk.z1 / 0.2 + 1e-6) * 0.2 + 0.2; // first layer of the roof (0.2 mm layers)
+
+function update() {
+  pending = false;
+  syncUI();
+  const A = analyse(P);
+  current = A;
+  const { g, pm } = A;
+
+  // vase mesh
+  let geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
+  geo.setIndex(new THREE.BufferAttribute(g.indices, 1));
+  const smoothShapes = ['round', 'fluted', 'swoosh', 'waves', 'weave', 'voronoi', 'honeycomb'];
+  const soft = smoothShapes.includes(P.shape) && (P.blend === 'none' || smoothShapes.includes(P.blend));
+  geo = toCreasedNormals(geo, THREE.MathUtils.degToRad(soft ? 50 : 20));
+  applyFinish(geo, P.height);
+  vaseFront.geometry.dispose();
+  vaseFront.geometry = geo; vaseBack.geometry = geo;
+
+  // water: a lathe following the cavity
+  const wh = (P.height - g.base) * P.water / 100;
+  waterMesh.visible = P.water > 0;
+  if (P.water > 0) {
+    const pts = [new THREE.Vector2(0, g.base)];
+    for (let i = 0; i <= 30; i++) { const z = g.base + (wh * i) / 30; pts.push(new THREE.Vector2(Math.max(0.1, g.innerR(z) - 0.4), z)); }
+    pts.push(new THREE.Vector2(0, g.base + wh));
+    const lathe = new THREE.LatheGeometry(pts, 64);
+    lathe.rotateX(Math.PI / 2);
+    lathe.translate(g.innerCx(g.base + wh / 2), 0, 0);
+    waterMesh.geometry.dispose(); waterMesh.geometry = lathe;
+  }
+  // ballast preview (seen in cut-away)
+  ballastMesh.visible = !!(g.pocket && +P.ballast > 0);
+  if (g.pocket) { ballastMesh.scale.set(g.pocket.r - 0.3, g.pocket.z1 - g.pocket.z0 - 0.3, g.pocket.r - 0.3); ballastMesh.position.set(0, 0, (g.pocket.z0 + g.pocket.z1) / 2); }
+
+  // insert
+  insertData = buildInsert(g);
+  insertMesh.geometry.dispose();
+  insertMesh.geometry = insertData.geo;
+  insertMesh.position.set(g.innerCx(P.height), 0, P.height + 0.2);
+  insertMesh.visible = P.showInsert;
+  const nh = insertData.holes.length;
+  $('insertInfo').textContent = nh
+    ? `${nh} holes of Ø${P.holeD} mm${nh < P.stemCount ? ` (fewer than your ${P.stemCount} stems: put two in some holes, use smaller holes or widen the opening)` : ''}. Rests on the rim with a ${fmt(insertData.lip, 1)} mm lip.`
+    : 'The opening is too small for holes of this size.';
+
+  stems.visible = $('stemsVis').checked && P.stemCount > 0;
+  if (stems.visible) buildStems(g, P.showInsert ? insertData : null);
+
+  comMarker.position.set(A.all.x, 0, A.all.z);
+
+  bedBox.visible = $('bedVis').checked;
+  bedBox.scale.set(P.bedX, P.bedY, P.bedZ);
+  bedBox.position.set(0, 0, P.bedZ / 2);
+
+  const pk = $('pocketInfo');
+  pk.hidden = !P.pocket;
+  if (P.pocket) {
+    pk.innerHTML = g.pocket
+      ? `Pocket: Ø${fmt(g.pocket.r * 2)} × ${fmt(g.pocket.z1 - g.pocket.z0, 1)} mm, holds ${fmt(Math.PI * g.pocket.r ** 2 * (g.pocket.z1 - g.pocket.z0) / 1000)} cm³ ≈ <b>${fmt(pm.ballast)} g</b> of ballast.<br>Pause the print at <b>Z ≈ ${fmt(pauseZ(g.pocket), 1)} mm</b>, fill to the brim, then resume.`
+      : 'The base is too thin or narrow for a pocket. Make the solid base thicker (at least floor + roof + 3 mm).';
+  }
+
+  renderStats(A);
+  renderNotes(A);
+  saveHash();
+}
+
+function renderStats(A) {
+  const { g, pm, w } = A;
+  const m = V.massProps(g.positions, g.indices);
+  const filamentM = (pm.plastic / +P.material) / 2.405; // cm3 -> m of 1.75 mm filament
+  const hours = (pm.printedVolume * 1.25) / Math.max(1, P.flow) / 3600;
+  const fitsXY = Math.max(m.sizeX, m.sizeY) <= Math.max(P.bedX, P.bedY) && Math.min(m.sizeX, m.sizeY) <= Math.min(P.bedX, P.bedY);
+  const fitsZ = P.height <= P.bedZ;
+  const tipAll = A.tipAll;
+  const verdict = tipAll >= 22 ? ['Very stable', 'var(--good)'] : tipAll >= 15 ? ['Stable', 'var(--good)'] : tipAll >= 10 ? ['A bit tippy', 'var(--warn)'] : ['Will tip easily', 'var(--bad)'];
+  const warns = [];
+  const rMinTop = P.innerDiameter / 2 + P.wall;
+  if (P.footprint / 2 < rMinTop) warns.push('Footprint is narrower than the opening + wall: it was widened automatically.');
+  if (P.topOuter / 2 < rMinTop) warns.push('Top width is narrower than the opening + wall: it was widened automatically.');
+  const widest = Math.max(P.topOuter, bottleish(P) ? P.belly : 0);
+  if (widest > P.footprint * 1.15) warns.push('Much wider above than at the base: the weight sits high, so keep the base heavy.');
+  if (!fitsZ) warns.push(`Taller than the printer's ${P.bedZ} mm build height.`);
+  if (!fitsXY) warns.push(`Wider than the ${P.bedX} × ${P.bedY} mm bed.`);
+
+  $('stats').innerHTML = `
+    <h2>Vase</h2>
+    <dl>
+      <dt>Outer size</dt><dd>${fmt(m.sizeX)} × ${fmt(m.sizeY)} × ${fmt(P.height)} mm</dd>
+      <dt>Opening</dt><dd>Ø${fmt(g.innerR(P.height) * 2)} mm</dd>
+      <dt>Water capacity</dt><dd>${fmt(w.capacity)} ml</dd>
+    </dl>
+    <h2>Print</h2>
+    <dl>
+      <dt>Plastic</dt><dd>${fmt(pm.plastic)} g · ${fmt(filamentM)} m</dd>
+      ${pm.ballast ? `<dt>Ballast</dt><dd>${fmt(pm.ballast)} g</dd>` : ''}
+      <dt>Print time (rough)</dt><dd>${hours < 1 ? fmt(hours * 60) + ' min' : fmt(hours, 1) + ' h'}</dd>
+      <dt>Fits the printer</dt><dd style="color:${fitsXY && fitsZ ? 'var(--good)' : 'var(--bad)'}">${fitsXY && fitsZ ? 'Yes' : 'No'}</dd>
+    </dl>
+    <h2>Stability</h2>
+    <dl>
+      <dt>Total weight, full</dt><dd>${fmt(A.all.m)} g</dd>
+      <dt>Centre of mass, empty</dt><dd>${fmt(A.empty.z)} mm</dd>
+      <dt>With water + bouquet</dt><dd>${fmt(A.all.z)} mm</dd>
+    </dl>
+    <div>Tipping angle, full: <b>${fmt(tipAll, 1)}°</b></div>
+    <div class="bar" role="img" aria-label="Tipping angle ${fmt(tipAll, 1)} degrees"><i style="width:${Math.min(100, Math.max(0, tipAll) / 35 * 100)}%;background:${verdict[1]}"></i></div>
+    <div class="verdict" style="color:${verdict[1]}">${verdict[0]}</div>
+    <div class="note">Empty ${fmt(A.tipEmpty, 1)}° · with water ${fmt(A.tipFilled, 1)}°. Red dot: combined centre of mass. Aim for 15° or more.</div>
+    ${warns.map((x) => `<div class="warn">${x}</div>`).join('')}`;
+}
+
+function renderNotes(A) {
+  const { g } = A;
+  const ov = V.overhangs(g);
+  const line = 0.42;
+  const walls = Math.max(3, Math.ceil(P.wall / line));
+  const notes = [];
+  notes.push(`<b>Watertight walls:</b> use at least ${walls} perimeters (${fmt(walls * line, 1)} mm with a 0.42 mm line). Fewer than 3 tends to seep.`);
+  notes.push(`<b>Solid, heavy base:</b> set bottom shell thickness to ${fmt(g.base)} mm (or a 100% infill modifier up to ${fmt(g.base)} mm). That makes the whole base solid in one setting.`);
+  if (P.pocket && g.pocket) notes.push(`<b>Ballast:</b> add a pause at Z ≈ ${fmt(pauseZ(g.pocket), 1)} mm (the first layer of the pocket roof). Fill the pocket level to the top, so the roof prints straight onto the ballast, then resume.`);
+  if (P.hollow) notes.push('<b>Hollow sides:</b> the walls are thin and solid, so perimeters fill them: infill does not matter above the base.');
+  else notes.push(`<b>Body:</b> ${P.bodyInfill}% infill keeps the sides light, so the weight stays in the base. Gyroid infill is strong and quiet.`);
+  if (ov.steepArea > 50) notes.push(`<span class="warn"><b>Overhangs:</b> some surfaces lean out ${ov.angle}° from vertical (worst around ${fmt(ov.worstZ)} mm high). Above about 50° they droop: reduce the relief depth, the steps or the belly, or enable supports.</span>`);
+  else notes.push(`<b>Overhangs:</b> steepest ≈ ${ov.angle}° from vertical, which prints without supports.`);
+  notes.push('<b>Material:</b> PETG holds water best and doesn\'t soften in sun; PLA is fine indoors. For peace of mind, coat the inside with thin epoxy or a clear sealant, or drop in a glass test tube or jar.');
+  notes.push('<b>Test it:</b> leave it full of water overnight on a paper towel before it goes on furniture.');
+  if (P.finish === 'dual' || P.finish === 'silk') notes.push('<b>Silk filament:</b> print a bit slower and hotter and add a perimeter: silk is weaker between layers.');
+  $('notes').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
+}
+
+// ---------------------------------------------------------------- fit to stems
+$('fit').addEventListener('click', () => {
+  const N = P.stemCount, d = P.stemD, L = P.stemLength;
+  // opening: the stems fill about a quarter of its area; then make sure the insert has a hole per stem
+  let inner = Math.max(30, Math.round(d * Math.sqrt(N / 0.25)));
+  while (V.insertLayout(inner / 2, P.holeD, 2.4).centers.length < N && inner < 180) inner += 2;
+  P.innerDiameter = inner;
+  P.height = Math.round(Math.min(P.bedZ, Math.max(120, 0.45 * L)));
+  P.topOuter = Math.max(P.topOuter, inner + 2 * P.wall + 8);
+  if (bottleish(P)) P.belly = Math.max(P.belly, P.topOuter + 20);
+  P.flowerMass = Math.round(N * (d >= 6 ? 35 : 15));
+  P.flowerHeight = clean('flowerHeight', Math.round(L - (P.height - P.base)));
+  // widen the base, then add a pocket, then thicken the base, until the full vase tips at 18° or more
+  let A = analyse(P), guard = 0;
+  while (A.tipAll < 18 && guard++ < 40) {
+    if (P.footprint + 8 <= Math.min(P.bedX, P.bedY) - 10) P.footprint += 8;
+    else if (!P.pocket) P.pocket = true;
+    else if (P.base < 60) P.base += 5;
+    else break;
+    A = analyse(P);
+  }
+  $('fitInfo').textContent = `Opening Ø${P.innerDiameter} mm, height ${P.height} mm, footprint ${P.footprint} mm, base ${P.base} mm${P.pocket ? ' with a ballast pocket' : ''}. Tips at ${fmt(A.tipAll, 1)}° when full${A.tipAll < 18 ? ' (as stable as this printer allows)' : ''}.`;
+  schedule(); requestAnimationFrame(fitCamera);
+});
+
+// ---------------------------------------------------------------- downloads
+function download(buf, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'model/stl' }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('stl').addEventListener('click', () => current && download(V.toSTL(current.g.positions, current.g.indices), `vase-${P.shape}-${P.innerDiameter}x${P.height}.stl`));
+$('insertStl').addEventListener('click', () => {
+  if (!insertData || !insertData.holes.length) return;
+  const pos = insertData.geo.attributes.position.array;
+  const idx = new Uint32Array(pos.length / 3).map((_, i) => i);
+  download(V.toSTL(pos, idx), `stem-insert-${fmt(insertData.ri * 2)}mm-${insertData.holes.length}holes.stl`);
+});
+
+// ---------------------------------------------------------------- save & share
+const encode = (p) => {
+  const diff = Object.fromEntries(Object.entries(p).filter(([k, v]) => DEFAULTS[k] !== v));
+  const bytes = new TextEncoder().encode(JSON.stringify(diff));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const decode = (s) => {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+};
+const sanitize = (obj) => Object.fromEntries(Object.entries(obj || {})
+  .filter(([k, v]) => k in DEFAULTS && typeof v === typeof DEFAULTS[k])
+  .map(([k, v]) => [k, clean(k, v)]));
+let hashTimer = 0;
+function saveHash() {
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(() => history.replaceState(null, '', '#d=' + encode(P)), 300);
+}
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
+$('share').addEventListener('click', async () => {
+  const url = location.href.split('#')[0] + '#d=' + encode(P);
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  catch { prompt('Copy this link:', url); }
+});
+
+const STORE = 'vase-designs';
+const loadSaved = () => { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } };
+function renderSaved() {
+  const list = loadSaved();
+  $('saved').innerHTML = '';
+  list.forEach((d, i) => {
+    const li = document.createElement('li');
+    const name = document.createElement('span'); name.textContent = d.name; name.title = d.name;
+    const load = document.createElement('button'); load.className = 'btn small ghost'; load.textContent = 'Load';
+    load.setAttribute('aria-label', 'Load ' + d.name);
+    load.addEventListener('click', () => { Object.assign(P, DEFAULTS, sanitize(d.p)); $('saveName').value = d.name; schedule(); requestAnimationFrame(fitCamera); });
+    const del = document.createElement('button'); del.className = 'btn small ghost'; del.textContent = 'Delete';
+    del.setAttribute('aria-label', 'Delete ' + d.name);
+    del.addEventListener('click', () => { const l = loadSaved(); l.splice(i, 1); localStorage.setItem(STORE, JSON.stringify(l)); renderSaved(); });
+    li.append(name, load, del);
+    $('saved').appendChild(li);
+  });
+}
+$('save').addEventListener('click', () => {
+  const name = $('saveName').value.trim() || `${SHAPE_NAME[P.shape]} ${P.innerDiameter}×${P.height}`;
+  const list = loadSaved().filter((d) => d.name !== name);
+  list.unshift({ name, p: { ...P } });
+  localStorage.setItem(STORE, JSON.stringify(list));
+  renderSaved(); toast('Saved');
+});
+renderSaved();
+
+// ---------------------------------------------------------------- view
+function fitCamera() {
+  const h = P.height + Math.min(P.flowerHeight, 80);
+  controls.target.set(0, 0, h * 0.45);
+  const dist = h * 2.1;
+  camera.position.set(dist * 0.62, -dist * 0.74, h * 0.45 + dist * 0.32);
+  controls.update();
+}
+canvas.addEventListener('dblclick', fitCamera);
+function resize() {
+  const { clientWidth: w, clientHeight: h } = canvas.parentElement;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+// initial state: share link (#d=...), look index (#preset=N), or defaults
+const hd = location.hash.match(/d=([\w-]+)/), hp = location.hash.match(/preset=(\d+)/);
+try {
+  if (hd) Object.assign(P, DEFAULTS, sanitize(decode(hd[1])));
+  else if (hp && PRESETS[+hp[1]]) Object.assign(P, DEFAULTS, PRESETS[+hp[1]][1]);
+} catch { /* unreadable link: keep defaults */ }
+resize();
+update();
+fitCamera();
+(function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>
