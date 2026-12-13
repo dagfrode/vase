@@ -18,9 +18,10 @@
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   };
 
-  const SECTION_SHAPES = ['round', 'polygon', 'star', 'fluted', 'pleated', 'sawtooth'];
+  const SECTION_SHAPES = ['round', 'polygon', 'squircle', 'flower', 'reuleaux', 'star', 'fluted', 'pleated', 'sawtooth'];
   const EXACT_SHAPES = ['faceted', 'chevron', 'diamond', 'lattice'];
-  const FIELD_SHAPES = ['swoosh', 'voronoi', 'weave', 'waves', 'honeycomb'];
+  const FIELD_SHAPES = ['swoosh', 'voronoi', 'weave', 'waves', 'honeycomb', 'scales', 'bamboo', 'rope', 'hammered',
+    'wavyribs', 'bricks', 'bubbles', 'petals', 'image'];
   const SHAPES = [...SECTION_SHAPES, ...EXACT_SHAPES, ...FIELD_SHAPES];
 
   // ---------- z-independent cross-sections ----------
@@ -66,6 +67,27 @@
           for (let j = 0; j < k; j++) angles.push(i * s + (s * j) / k);
           angles.push(i * s + s * 0.997); // crisp drop
         }
+        break;
+      }
+      case 'squircle': { // superellipse with n-fold symmetry (n = 4: a rounded square)
+        const m = 4, k = n / 4;
+        f = (p) => Math.pow(Math.abs(Math.cos(k * p)) ** m + Math.abs(Math.sin(k * p)) ** m, -1 / m);
+        uniform(Math.max(192, n * 32));
+        break;
+      }
+      case 'flower': // rounded petals with pointed joins
+        f = (p) => 1 + d * Math.sqrt(Math.abs(Math.cos((n * p) / 2)));
+        uniform(Math.max(192, n * 32));
+        break;
+      case 'reuleaux': { // curved-sided polygon of constant width (odd n)
+        const no = n % 2 ? n : n + 1, so = TAU / no;
+        const W = 2 * Math.cos(Math.PI / (2 * no));
+        f = (p) => {
+          const th = Math.round((p + Math.PI) / so) * so; // vertex opposite this direction
+          const c = Math.cos(p - th);
+          return c + Math.sqrt(Math.max(0, c * c - 1 + W * W));
+        };
+        uniform(no * 2 * Math.ceil(64 / no));
         break;
       }
       default: // round
@@ -153,6 +175,101 @@
           return 1 + d * smooth(0.36, 0.48, hd);
         };
       }
+      case 'scales': { // overlapping fish / pinecone scales: each rises to a sharp lower edge
+        const R = 0.66;
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = t * rowsN;
+          const jy = Math.floor(y);
+          for (let j = jy + 2; j >= jy - 1; j--) { // higher rows lie on top
+            const off = (j & 1) * 0.5, ix = Math.round(x - off);
+            let best = Infinity; // nearest scale in this row
+            for (let i = ix - 1; i <= ix + 1; i++) best = Math.min(best, Math.hypot(x - (i + off), (y - j) * 1.1));
+            if (best < R) return 1 + d * (0.15 + 0.85 * Math.pow(best / R, 1.4));
+          }
+          return 1 + d * 0.15;
+        };
+      }
+      case 'bamboo': // segments with raised nodes
+        return (phi, t) => {
+          const f = mod(t * rowsN, 1), e = Math.min(f, 1 - f);
+          const ring = Math.exp(-((e / 0.035) ** 2));
+          return 1 + d * Math.max(0.55 * Math.sqrt(Math.sin(Math.PI * f)), ring);
+        };
+      case 'rope': // round cords twisting around the vase
+        return (phi, t) => {
+          const u = mod((n * phi) / TAU + (t * H) / pitch, 1); // one strand width up per pitch mm
+          return 1 + d * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2));
+        };
+      case 'hammered': { // random dimples
+        const seed = Math.round(p.seed || 1);
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = t * rowsN;
+          const ix = Math.floor(x), iy = Math.floor(y);
+          let f1 = 9, depthHere = 1;
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const cx = ix + dx, cy = iy + dy, hx = mod(cx, n);
+            const dist = Math.hypot(x - (cx + hash(hx, cy, seed)), y - (cy + hash(hx, cy, seed + 5)));
+            if (dist < f1) { f1 = dist; depthHere = 0.5 + 0.5 * hash(hx, cy, seed + 9); }
+          }
+          return 1 + d * (1 - depthHere * (1 - smooth(0, 0.75, f1)));
+        };
+      }
+      case 'wavyribs': // vertical ribs that sway side to side
+        return (phi, t) => {
+          const x = (n * phi) / TAU + 0.35 * Math.sin(TAU * t * rowsN * 0.5);
+          return 1 + d * (0.5 + 0.5 * Math.cos(TAU * x));
+        };
+      case 'bricks': // raised bricks with recessed mortar
+        return (phi, t) => {
+          const y = t * rowsN, row = Math.floor(y);
+          const x = (n * mod(phi, TAU)) / TAU + (row & 1) * 0.5;
+          const ex = Math.min(mod(x, 1), 1 - mod(x, 1)), ey = Math.min(y - row, 1 - (y - row));
+          return 1 + d * smooth(0.015, 0.06, ex) * smooth(0.03, 0.12, ey);
+        };
+      case 'bubbles': { // raised round domes of different sizes
+        const seed = Math.round(p.seed || 1);
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = t * rowsN;
+          const ix = Math.floor(x), iy = Math.floor(y);
+          let h = 0;
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const cx = ix + dx, cy = iy + dy, hx = mod(cx, n);
+            const r = 0.18 + 0.27 * hash(hx, cy, seed + 3);
+            const px = cx + r + (1 - 2 * r) * hash(hx, cy, seed), py = cy + r + (1 - 2 * r) * hash(hx, cy, seed + 1);
+            const dist = Math.hypot(x - px, y - py);
+            if (dist < r) h = Math.max(h, Math.sqrt(1 - (dist / r) ** 2));
+          }
+          return 1 + d * h;
+        };
+      }
+      case 'petals': { // pointed leaves rising up, lower rows on top
+        const L = 1.7;
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = t * rowsN;
+          for (let j = Math.floor(y - L) ; j <= Math.floor(y); j++) {
+            const v = (y - j) / L;
+            if (v < 0 || v > 1) continue;
+            const off = (j & 1) * 0.5, half = 0.62 * Math.sin(Math.PI * Math.pow(v, 0.75));
+            const i = Math.round(x - off), dx = Math.abs(x - (i + off));
+            const dxw = Math.min(dx, Math.abs(x - n - (i + off)), Math.abs(x + n - (i + off)));
+            if (dxw < half) return 1 + d * (0.3 + 0.7 * Math.sqrt(1 - (dxw / half) ** 2) * (0.5 + 0.5 * v));
+          }
+          return 1 + d * 0.3;
+        };
+      }
+      case 'image': { // grayscale picture wrapped around: light = raised (or inverted)
+        const img = p.image;
+        if (!img || !img.w) return () => 1;
+        const rep = Math.max(1, Math.round(p.imgRepeat || 1)), inv = !!p.imgInvert;
+        return (phi, t) => {
+          const u = mod(((phi / TAU) * rep), 1) * img.w - 0.5, v = clamp((1 - t) * img.h - 0.5, 0, img.h - 1);
+          const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0;
+          const y1 = Math.min(img.h - 1, y0 + 1);
+          const at = (x, y) => img.data[y * img.w + mod(x, img.w)];
+          const val = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y1) * (1 - fx) + at(x0 + 1, y1) * fx) * fy;
+          return 1 + d * (inv ? 1 - val : val);
+        };
+      }
       default: {
         const sec = crossSection(shape, n, d);
         return (phi) => sec.f(phi);
@@ -236,7 +353,10 @@
       const fa = field(p.shape, p);
       const fb = blend ? field(blend, p) : null;
       const lo = Math.min(p.blendFrom, p.blendTo) / 100, hi = Math.max(p.blendFrom, p.blendTo) / 100;
-      const w = (t) => (hi - lo < 0.01 ? (t >= lo ? 1 : 0) : smooth(lo, hi, t));
+      const e = 0.03; // soft edge for bands
+      const w = p.blendMode === 'band'
+        ? (t) => smooth(lo - e, lo + e, t) * (1 - smooth(hi - e, hi + e, t))
+        : (t) => (hi - lo < 0.01 ? (t >= lo ? 1 : 0) : smooth(lo, hi, t));
       const fine = p.shape === 'swoosh' && !blend;
       const M = fine ? crossSection('fluted', n, d).angles.length : clamp(Math.ceil((16 * n) / 8) * 8, 192, 640);
       const N = fine ? 160 : clamp(Math.ceil(H / Math.min(1.5, pitch / 14)), 160, 700);
@@ -309,6 +429,8 @@
     const wob = (p.wobble || 0) / 100;      // organic asymmetric bulge
     const hollow = !!p.hollow;
     const cx = (z) => (lean * z) / H;       // centre line of outer and cavity
+    const A = 1 + Math.max(0, p.oval || 0) / 100; // oval: wide axis / narrow axis
+    const oval = A === 1 ? () => 1 : (phi) => 1 / Math.sqrt((Math.cos(phi) / A) ** 2 + Math.sin(phi) ** 2);
     const wobble = (phi, t) => 1 + wob * (0.5 + 0.5 * Math.cos(phi - 2.6 * t)) * Math.sin(Math.PI * t);
     const rbAt = (z) => Math.max(silhouette(p, clamp(z / H, 0, 1)), rMin);
 
@@ -332,7 +454,7 @@
         const q = pat.v(r, c, row.z / H);
         let z = row.z, rb = row.rb;
         if (q.dz && r !== 0 && r !== last) { z = clamp(row.z + q.dz, 0, H); rb = silhouette(p, z / H); }
-        const rad = Math.max(rb, rMin) * q.g * wobble(q.phi, z / H);
+        const rad = Math.max(rb, rMin) * q.g * wobble(q.phi, z / H) * oval(q.phi);
         const th = q.phi + (twist * z) / H;
         v(cx(z) + rad * Math.cos(th), rad * Math.sin(th), z);
         zs += z;

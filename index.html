@@ -36,8 +36,9 @@
   input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 2px 0 0; }
   input[type=color] { width: 44px; height: 28px; border: 1px solid var(--line); border-radius: 6px; padding: 1px; background: #fff; }
   select { padding: 5px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; width: 100%; }
-  .shapes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 6px; }
-  .shapes button { border: 1px solid var(--line); background: #faf8f5; border-radius: 8px; padding: 6px 2px 4px; cursor: pointer; font: inherit; font-size: 12px; color: var(--ink); }
+  .profiles { grid-template-columns: repeat(4, 1fr) !important; }
+  .shapes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 4px 0 6px; }
+  .shapes button { border: 1px solid var(--line); background: #faf8f5; border-radius: 8px; padding: 6px 2px 4px; cursor: pointer; font: inherit; font-size: 11.5px; color: var(--ink); }
   .shapes button svg { display: block; margin: 0 auto 2px; }
   .shapes button[aria-pressed=true] { border-color: var(--accent); background: var(--soft); box-shadow: inset 0 0 0 1px var(--accent); }
   .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
@@ -98,6 +99,11 @@
     <details open><summary>Shape &amp; pattern</summary><div class="sect">
       <div class="shapes" id="shapes"></div>
       <div id="c-shape"></div>
+      <div id="imgBox" hidden>
+        <div class="row sel"><label for="imgFile">Picture<small>light = raised</small></label><input type="file" id="imgFile" accept="image/*"></div>
+        <div id="c-image"></div>
+        <p class="hint" id="imgInfo">Upload a logo, text or texture. High contrast works best. Pictures are not part of share links or saved designs.</p>
+      </div>
       <div class="sub-h">Blend into a second pattern</div>
       <div id="c-blend"></div>
     </div></details>
@@ -166,7 +172,7 @@ const $ = (id) => document.getElementById(id);
 // ---------------------------------------------------------------- settings
 const DEFAULTS = {
   shape: 'polygon', sides: 6, depth: 25, rows: 7, twist: 30, pitch: 24, jitter: 0, seed: 1,
-  blend: 'none', blendFrom: 35, blendTo: 65,
+  blend: 'none', blendMode: 'fade', blendFrom: 35, blendTo: 65, oval: 0, imgRepeat: 1, imgInvert: false,
   profile: 'flare', steps: 4, belly: 150, lean: 0, wobble: 0,
   innerDiameter: 70, height: 250, footprint: 140, topOuter: 90, wall: 3, base: 25,
   hollow: false, pocket: false, ballast: '4.6', pocketFloor: 3, pocketRoof: 3,
@@ -194,14 +200,30 @@ const PRESETS = [
   ['Ripples', { shape: 'waves', sides: 5, depth: 8, pitch: 22, twist: 0, profile: 'flare', innerDiameter: 60, height: 250, footprint: 136, topOuter: 86 }],
   ['Honeycomb', { shape: 'honeycomb', sides: 14, depth: 8, pitch: 22, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 230, footprint: 118, belly: 140, topOuter: 74 }],
   ['Plain to ribs', { shape: 'round', blend: 'pleated', blendFrom: 30, blendTo: 55, sides: 36, depth: 7, twist: 0, profile: 'scurve', innerDiameter: 60, height: 250, footprint: 130, topOuter: 86 }],
+  ['Fish scales', { shape: 'scales', sides: 24, depth: 8, pitch: 14, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 230, footprint: 120, belly: 142, topOuter: 72 }],
+  ['Lotus', { shape: 'round', blend: 'petals', blendMode: 'band', blendFrom: 0, blendTo: 50, sides: 8, depth: 16, pitch: 52, twist: 0, profile: 'scurve', innerDiameter: 60, height: 240, footprint: 132, topOuter: 84 }],
+  ['Bamboo', { shape: 'bamboo', sides: 6, depth: 5, pitch: 62, twist: 0, profile: 'straight', innerDiameter: 64, height: 250, footprint: 118, topOuter: 96 }],
+  ['Twisted rope', { shape: 'rope', sides: 12, depth: 9, pitch: 26, twist: 0, profile: 'flare', innerDiameter: 60, height: 240, footprint: 132, topOuter: 86 }],
+  ['Hammered', { shape: 'hammered', sides: 16, depth: 4, pitch: 14, seed: 7, twist: 0, profile: 'bottle', innerDiameter: 46, height: 240, footprint: 104, belly: 132, topOuter: 64 }],
+  ['Curtain ribs', { shape: 'wavyribs', sides: 28, depth: 8, pitch: 90, twist: 0, profile: 'scurve', innerDiameter: 60, height: 250, footprint: 130, topOuter: 88 }],
+  ['Brick', { shape: 'bricks', sides: 9, depth: 5, pitch: 14, twist: 0, profile: 'straight', innerDiameter: 70, height: 220, footprint: 128, topOuter: 112 }],
+  ['Bubbles', { shape: 'bubbles', sides: 10, depth: 9, pitch: 26, seed: 3, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 220, footprint: 116, belly: 140, topOuter: 70 }],
+  ['Oval fan vase', { shape: 'fluted', sides: 26, depth: 6, twist: 0, oval: 70, profile: 'flare', innerDiameter: 64, height: 240, footprint: 110, topOuter: 82 }],
+  ['Soft square', { shape: 'squircle', sides: 4, twist: 45, profile: 'scurve', innerDiameter: 64, height: 240, footprint: 126, topOuter: 92 }],
+  ['Reuleaux', { shape: 'reuleaux', sides: 3, twist: 90, profile: 'flare', innerDiameter: 62, height: 240, footprint: 134, topOuter: 88 }],
   ['Organic lean', { shape: 'fluted', sides: 24, depth: 8, twist: 120, lean: 18, wobble: 14, profile: 'teardrop', innerDiameter: 46, height: 220, footprint: 112, belly: 136, topOuter: 64 }],
 ];
 
 const SHAPES = [
-  ['round', 'Round'], ['polygon', 'Polygon'], ['faceted', 'Faceted'], ['star', 'Star'],
-  ['fluted', 'Fluted'], ['pleated', 'Pleated'], ['sawtooth', 'Sawtooth'], ['swoosh', 'Swoosh'],
-  ['chevron', 'Origami'], ['diamond', 'Diamond'], ['lattice', 'Lattice'], ['voronoi', 'Voronoi'],
-  ['weave', 'Weave'], ['waves', 'Ripples'], ['honeycomb', 'Honeycomb'],
+  // outlines
+  ['round', 'Round'], ['polygon', 'Polygon'], ['squircle', 'Squircle'], ['flower', 'Flower'], ['reuleaux', 'Reuleaux'],
+  ['star', 'Star'], ['faceted', 'Faceted'],
+  // ribs
+  ['fluted', 'Fluted'], ['pleated', 'Pleated'], ['wavyribs', 'Wavy ribs'], ['sawtooth', 'Sawtooth'], ['swoosh', 'Swoosh'], ['rope', 'Rope'],
+  // surface patterns
+  ['chevron', 'Origami'], ['diamond', 'Diamond'], ['lattice', 'Lattice'], ['scales', 'Scales'], ['petals', 'Petals'],
+  ['bricks', 'Bricks'], ['bamboo', 'Bamboo'], ['voronoi', 'Voronoi'], ['bubbles', 'Bubbles'], ['hammered', 'Hammered'],
+  ['weave', 'Weave'], ['waves', 'Ripples'], ['honeycomb', 'Honeycomb'], ['image', 'Image'],
 ];
 const SHAPE_NAME = Object.fromEntries(SHAPES);
 const PROFILES = [
@@ -220,6 +242,15 @@ const SWATCH = {
   voronoi: `${BG}<path d="M3 11l7-2 5 5-2 7-6 2-4-1M10 9l3-6M15 14l7-3 3 5-3 7-6 0-3-2M22 11l2-8M25 16h4M22 23l2 6M13 21l-3 8" ${ST} stroke-width="1.4"/>`,
   weave: `${BG}<g fill="#9dbcae" stroke="#3d6b5a" stroke-width=".8"><rect x="4" y="4" width="11" height="5" rx="2"/><rect x="17" y="17" width="11" height="5" rx="2"/><rect x="17" y="4" width="5" height="11" rx="2"/><rect x="4" y="17" width="5" height="11" rx="2"/><rect x="23" y="4" width="5" height="11" rx="2"/><rect x="10" y="17" width="5" height="11" rx="2"/><rect x="4" y="10" width="11" height="5" rx="2"/><rect x="17" y="23" width="11" height="5" rx="2"/></g>`,
   waves: `${BG}<path d="M3 8c4-3 8 3 13 0s9-3 13 0M3 14c4-3 8 3 13 0s9-3 13 0M3 20c4-3 8 3 13 0s9-3 13 0M3 26c4-3 8 3 13 0s9-3 13 0" ${ST} stroke-width="1.5"/>`,
+  scales: `${BG}<g fill="#c4d8ce" stroke="#3d6b5a" stroke-width="1"><path d="M3 14a6 6 0 0 0 12 0M15 14a6 6 0 0 0 12 0"/><path d="M9 21a6 6 0 0 0 12 0M-3 21a6 6 0 0 0 12 0M21 21a6 6 0 0 0 12 0"/><path d="M3 28a6 6 0 0 0 12 0M15 28a6 6 0 0 0 12 0"/></g>`,
+  bamboo: `${BG}<path d="M3 11h26M3 21h26" stroke="#3d6b5a" stroke-width="2.4"/><path d="M3 5c9 2 17 2 26 0M3 16c9 2 17 2 26 0M3 26c9 2 17 2 26 0" ${ST} stroke-width=".8"/>`,
+  rope: `${BG}<path d="M3 10l10-7M3 18l15-15M3 26l23-23M8 29l21-21M16 29l13-13M24 29l5-5" stroke="#3d6b5a" stroke-width="2.6" stroke-linecap="round"/>`,
+  hammered: `${BG}<g fill="#a9c6b8"><circle cx="9" cy="9" r="4"/><circle cx="20" cy="8" r="3.5"/><circle cx="14" cy="17" r="4.5"/><circle cx="25" cy="18" r="3.5"/><circle cx="8" cy="24" r="3.5"/><circle cx="20" cy="26" r="3"/></g>`,
+  wavyribs: `${BG}<path d="M7 3c3 4-3 9 0 13s-3 9 0 13M13 3c3 4-3 9 0 13s-3 9 0 13M19 3c3 4-3 9 0 13s-3 9 0 13M25 3c3 4-3 9 0 13s-3 9 0 13" ${ST} stroke-width="1.5"/>`,
+  bricks: `${BG}<path d="M3 10h26M3 17h26M3 24h26M12 3v7M24 3v7M6 10v7M18 10v7M12 17v7M24 17v7M6 24v5M18 24v5" ${ST} stroke-width="1.4"/>`,
+  bubbles: `${BG}<g fill="#a9c6b8" stroke="#3d6b5a" stroke-width=".8"><circle cx="9" cy="10" r="4.5"/><circle cx="21" cy="8" r="3"/><circle cx="20" cy="19" r="5"/><circle cx="8" cy="23" r="2.5"/><circle cx="26" cy="27" r="2"/></g>`,
+  petals: `${BG}<g fill="#c4d8ce" stroke="#3d6b5a" stroke-width="1"><path d="M10 29C4 22 6 15 10 10c4 5 6 12 0 19zM22 29c-6-7-4-14 0-19 4 5 6 12 0 19z"/><path d="M16 22c-6-7-4-14 0-19 4 5 6 12 0 19z"/></g>`,
+  image: `${BG}<path d="M6 25l7-9 5 6 3-3 5 6z" fill="#3d6b5a"/><circle cx="22" cy="10" r="3" fill="#3d6b5a"/>`,
   honeycomb: `${BG}<path d="M9 4l4 2.5v5L9 14l-4-2.5v-5zM19 4l4 2.5v5L19 14l-4-2.5v-5zM14 13l4 2.5v5L14 23l-4-2.5v-5zM24 13l4 2.5v5L24 23l-4-2.5v-5zM4 13l4 2.5v5L4 23M9 22l4 2.5V29M19 22l4 2.5V29" ${ST} stroke-width="1.2"/>`,
 };
 
@@ -236,28 +267,37 @@ const PRINTERS = {
   custom: ['Custom', 0, 0, 0, 0],
 };
 
+const NO_DEPTH = ['round', 'polygon', 'faceted', 'squircle', 'reuleaux'];
+const PITCHED = ['chevron', 'diamond', 'lattice', 'voronoi', 'weave', 'waves', 'honeycomb', 'scales', 'bamboo', 'rope',
+  'hammered', 'wavyribs', 'bricks', 'bubbles', 'petals'];
 const has = (...list) => (p) => list.includes(p.shape) || list.includes(p.blend);
 const bottleish = (p) => ['bottle', 'teardrop', 'shouldered'].includes(p.profile);
 const shapeOpts = [['none', 'None'], ...SHAPES];
 
 const CTL = {
   'c-shape': [
-    { k: 'sides', label: 'Sides / ribs / cells', min: 3, max: 64, step: 1, show: (p) => p.shape !== 'round' || p.blend !== 'none' },
-    { k: 'depth', label: 'Relief depth', hint: '% of radius', min: 2, max: 60, step: 1, show: (p) => !['round', 'polygon', 'faceted'].includes(p.shape) || !['none', 'round', 'polygon', 'faceted'].includes(p.blend) },
-    { k: 'pitch', label: 'Pattern height', hint: 'mm per repeat', min: 6, max: 80, step: 1, show: has('chevron', 'diamond', 'lattice', 'voronoi', 'weave', 'waves', 'honeycomb') },
+    { k: 'sides', label: 'Sides / ribs / cells', hint: 'how many around', min: 3, max: 64, step: 1, show: (p) => !['round', 'image'].includes(p.shape) || !['none', 'image'].includes(p.blend) },
+    { k: 'depth', label: 'Relief depth', hint: '% of radius', min: 2, max: 60, step: 1, show: (p) => !NO_DEPTH.includes(p.shape) || !['none', ...NO_DEPTH].includes(p.blend) },
+    { k: 'pitch', label: 'Pattern height', hint: 'mm per repeat', min: 6, max: 80, step: 1, show: has(...PITCHED) },
     { k: 'rows', label: 'Facet rows', min: 2, max: 20, step: 1, show: (p) => p.shape === 'faceted' && p.blend === 'none' },
     { k: 'jitter', label: 'Irregularity %', hint: 'randomise facets', min: 0, max: 100, step: 5, show: (p) => p.shape === 'faceted' && p.blend === 'none' },
-    { k: 'seed', label: 'Random seed', min: 1, max: 99, step: 1, show: (p) => (p.shape === 'faceted' && p.jitter > 0) || has('voronoi')(p) },
+    { k: 'seed', label: 'Random seed', min: 1, max: 99, step: 1, show: (p) => (p.shape === 'faceted' && p.jitter > 0) || has('voronoi', 'hammered', 'bubbles')(p) },
     { k: 'twist', label: 'Twist', hint: 'degrees, bottom to top', min: -360, max: 360, step: 5 },
   ],
+  'c-image': [
+    { k: 'imgRepeat', label: 'Repeat around', min: 1, max: 12, step: 1 },
+    { k: 'imgInvert', type: 'check', label: 'Invert (dark = raised)' },
+  ],
   'c-blend': [
-    { k: 'blend', type: 'select', label: 'Top pattern', options: shapeOpts },
-    { k: 'blendFrom', label: 'Fade starts at', hint: '% of height', min: 0, max: 100, step: 1, show: (p) => p.blend !== 'none' },
-    { k: 'blendTo', label: 'Fade ends at', hint: '% of height', min: 0, max: 100, step: 1, show: (p) => p.blend !== 'none' },
+    { k: 'blend', type: 'select', label: 'Second pattern', options: shapeOpts },
+    { k: 'blendMode', type: 'select', label: 'How', show: (p) => p.blend !== 'none', options: [['fade', 'Fade into it going up'], ['band', 'Only in a band']] },
+    { k: 'blendFrom', label: 'Starts at', hint: '% of height', min: 0, max: 100, step: 1, show: (p) => p.blend !== 'none' },
+    { k: 'blendTo', label: 'Ends at', hint: '% of height', min: 0, max: 100, step: 1, show: (p) => p.blend !== 'none' },
   ],
   'c-profile': [
     { k: 'steps', label: 'Tiers', min: 2, max: 8, step: 1, show: (p) => p.profile === 'stepped' },
     { k: 'belly', label: 'Belly / shoulder width', hint: 'mm', min: 30, max: 300, step: 1, show: bottleish },
+    { k: 'oval', label: 'Oval stretch %', hint: 'wide side vs. narrow side; bouquets fan out', min: 0, max: 120, step: 1 },
     { k: 'lean', label: 'Lean', hint: 'mm sideways at the top', min: -60, max: 60, step: 1 },
     { k: 'wobble', label: 'Organic wobble %', hint: 'uneven, hand-made bulge', min: 0, max: 40, step: 1 },
   ],
@@ -374,7 +414,8 @@ const shapeHost = $('shapes');
 for (const [key, label] of SHAPES) {
   let icon = SWATCH[key];
   if (!icon) {
-    const r = V.iconOutline(key, key === 'fluted' || key === 'pleated' ? 12 : 6, 0.3);
+    const n = { fluted: 12, pleated: 12, squircle: 4, reuleaux: 3, flower: 6 }[key] || 6;
+    const r = V.iconOutline(key, n, 0.3);
     const max = Math.max(...r), N = r.length;
     const d = r.map((v, i) => { const a = (i / N) * Math.PI * 2; return `${i ? 'L' : 'M'}${(16 + 13 * v / max * Math.cos(a)).toFixed(1)},${(16 - 13 * v / max * Math.sin(a)).toFixed(1)}`; }).join('') + 'Z';
     icon = `<path d="${d}" fill="#d8e5de" stroke="#3d6b5a" stroke-width="1.3"/><circle cx="16" cy="16" r="5" fill="#fff" stroke="#3d6b5a" stroke-width="1"/>`;
@@ -418,6 +459,7 @@ function applyDesign(cfg) {
 function syncUI() {
   for (const c of controlsList) c.sync();
   for (const b of shapeHost.children) b.setAttribute('aria-pressed', b.dataset.shape === P.shape);
+  $('imgBox').hidden = !has('image')(P);
   for (const b of profileHost.children) b.setAttribute('aria-pressed', b.dataset.profile === P.profile);
 }
 
@@ -519,7 +561,33 @@ function applyFinish(geo, H) {
 }
 
 // ---------------------------------------------------------------- analysis
-const params = (p) => ({ ...p, depth: p.depth / 100, jitter: p.jitter / 100 });
+let IMG = null; // {w, h, data: Float32Array 0..1, name}
+const params = (p) => ({ ...p, depth: p.depth / 100, jitter: p.jitter / 100, image: IMG });
+$('imgFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const w = Math.min(512, img.width), h = Math.max(2, Math.round((img.height / img.width) * w));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); // transparent areas count as light
+    ctx.drawImage(img, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data, data = new Float32Array(w * h);
+    let lo = 1, hi = 0;
+    for (let i = 0; i < w * h; i++) {
+      const v = (0.2126 * px[4 * i] + 0.7152 * px[4 * i + 1] + 0.0722 * px[4 * i + 2]) / 255;
+      data[i] = v; lo = Math.min(lo, v); hi = Math.max(hi, v);
+    }
+    const span = Math.max(1e-3, hi - lo);
+    for (let i = 0; i < data.length; i++) data[i] = (data[i] - lo) / span; // stretch contrast
+    IMG = { w, h, data, name: file.name };
+    $('imgInfo').textContent = `${file.name} (${w}×${h}). Pictures are not part of share links or saved designs.`;
+    URL.revokeObjectURL(img.src);
+    schedule();
+  };
+  img.src = URL.createObjectURL(file);
+});
 
 function analyse(p) {
   const g = V.build(params(p));
@@ -595,7 +663,8 @@ function update() {
   let geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
   geo.setIndex(new THREE.BufferAttribute(g.indices, 1));
-  const smoothShapes = ['round', 'fluted', 'swoosh', 'waves', 'weave', 'voronoi', 'honeycomb'];
+  const smoothShapes = ['round', 'fluted', 'swoosh', 'waves', 'weave', 'voronoi', 'honeycomb', 'squircle', 'flower', 'reuleaux',
+    'bamboo', 'rope', 'hammered', 'wavyribs', 'bubbles', 'image'];
   const soft = smoothShapes.includes(P.shape) && (P.blend === 'none' || smoothShapes.includes(P.blend));
   geo = toCreasedNormals(geo, THREE.MathUtils.degToRad(soft ? 50 : 20));
   applyFinish(geo, P.height);
