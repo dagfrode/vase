@@ -230,6 +230,7 @@ const PRESETS = [
   ['Brain coral', { shape: 'coral', sides: 14, depth: 7, pitch: 20, seed: 6, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 220, footprint: 118, belly: 144, topOuter: 70 }],
   ['Glaze drips', { shape: 'drips', sides: 12, depth: 12, pitch: 24, seed: 5, twist: 0, profile: 'bottle', innerDiameter: 46, height: 240, footprint: 106, belly: 134, topOuter: 64 }],
   ['River pebbles', { shape: 'pebbles', sides: 11, depth: 7, pitch: 24, seed: 9, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 220, footprint: 118, belly: 142, topOuter: 70 }],
+  ['Bud vase', { shape: 'fluted', sides: 12, depth: 10, twist: 60, profile: 'bottle', innerDiameter: 10, height: 100, footprint: 44, belly: 50, topOuter: 18, wall: 1.6, base: 14, stemCount: 3, stemD: 3, stemLength: 180, flowerMass: 30, flowerHeight: 100, holeD: 4 }],
 ];
 
 const SHAPES = [
@@ -323,16 +324,16 @@ const CTL = {
   ],
   'c-profile': [
     { k: 'steps', label: 'Tiers', min: 2, max: 8, step: 1, show: (p) => p.profile === 'stepped' },
-    { k: 'belly', label: 'Belly / shoulder width', hint: 'mm', min: 30, max: 300, step: 1, show: bottleish },
+    { k: 'belly', label: 'Belly / shoulder width', hint: 'mm', min: 12, max: 300, step: 1, show: bottleish },
     { k: 'oval', label: 'Oval stretch %', hint: 'wide side vs. narrow side; bouquets fan out', min: 0, max: 120, step: 1 },
     { k: 'lean', label: 'Lean', hint: 'mm sideways at the top', min: -60, max: 60, step: 1 },
     { k: 'wobble', label: 'Organic wobble %', hint: 'uneven, hand-made bulge', min: 0, max: 40, step: 1 },
   ],
   'c-dim': [
-    { k: 'innerDiameter', label: 'Inner diameter', hint: 'the stem opening', min: 20, max: 200, step: 1 },
-    { k: 'height', label: 'Height', min: 60, max: 500, step: 1 },
-    { k: 'footprint', label: 'Footprint width', hint: 'narrowest width at the base', min: 30, max: 300, step: 1 },
-    { k: 'topOuter', label: 'Top outer width', hint: 'neck width on bottles', min: 30, max: 300, step: 1 },
+    { k: 'innerDiameter', label: 'Inner diameter', hint: 'the stem opening', min: 6, max: 200, step: 1 },
+    { k: 'height', label: 'Height', min: 40, max: 500, step: 1 },
+    { k: 'footprint', label: 'Footprint width', hint: 'narrowest width at the base', min: 12, max: 300, step: 1 },
+    { k: 'topOuter', label: 'Top outer width', hint: 'neck width on bottles', min: 10, max: 300, step: 1 },
     { k: 'wall', label: 'Min wall', min: 1.2, max: 15, step: 0.2 },
     { k: 'base', label: 'Solid base thickness', hint: 'the weight under the cavity', min: 2, max: 120, step: 1 },
   ],
@@ -347,7 +348,7 @@ const CTL = {
   'c-stems': [
     { k: 'stemCount', label: 'Number of stems', min: 1, max: 60, step: 1 },
     { k: 'stemD', label: 'Stem thickness', hint: 'mm; roses ≈ 6–8', min: 2, max: 20, step: 0.5 },
-    { k: 'stemLength', label: 'Stem length', hint: 'mm, cut length', min: 150, max: 1200, step: 10 },
+    { k: 'stemLength', label: 'Stem length', hint: 'mm, cut length', min: 60, max: 1200, step: 10 },
   ],
   'c-insert': [
     { k: 'showInsert', type: 'check', label: 'Show insert on the vase' },
@@ -479,7 +480,7 @@ for (const [name, cfg] of PRESETS) {
 }
 function applyDesign(cfg) {
   const keep = Object.fromEntries(SETUP.map((k) => [k, P[k]]));
-  Object.assign(P, DEFAULTS, cfg, keep);
+  Object.assign(P, DEFAULTS, keep, cfg); // a look may set the stems too
   schedule();
 }
 
@@ -815,10 +816,10 @@ function renderNotes(A) {
 $('fit').addEventListener('click', () => {
   const N = P.stemCount, d = P.stemD, L = P.stemLength;
   // opening: the stems fill about a quarter of its area; then make sure the insert has a hole per stem
-  let inner = Math.max(30, Math.round(d * Math.sqrt(N / 0.25)));
+  let inner = Math.max(8, Math.round(d * Math.sqrt(N / 0.25)));
   while (V.insertLayout(inner / 2, P.holeD, 2.4).centers.length < N && inner < 180) inner += 2;
   P.innerDiameter = inner;
-  P.height = Math.round(Math.min(P.bedZ, Math.max(120, 0.45 * L)));
+  P.height = Math.round(Math.min(P.bedZ, Math.max(60, 0.45 * L)));
   P.topOuter = Math.max(P.topOuter, inner + 2 * P.wall + 8);
   if (bottleish(P)) P.belly = Math.max(P.belly, P.topOuter + 20);
   P.flowerMass = Math.round(N * (d >= 6 ? 35 : 15));
