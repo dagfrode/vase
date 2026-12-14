@@ -224,6 +224,12 @@ const PRESETS = [
   ['Soft square', { shape: 'squircle', sides: 4, twist: 45, profile: 'scurve', innerDiameter: 64, height: 240, footprint: 126, topOuter: 92 }],
   ['Reuleaux', { shape: 'reuleaux', sides: 3, twist: 90, profile: 'flare', innerDiameter: 62, height: 240, footprint: 134, topOuter: 88 }],
   ['Organic lean', { shape: 'fluted', sides: 24, depth: 8, twist: 120, lean: 18, wobble: 14, profile: 'teardrop', innerDiameter: 46, height: 220, footprint: 112, belly: 136, topOuter: 64 }],
+  ['Tree bark', { shape: 'bark', sides: 10, depth: 11, pitch: 40, seed: 3, twist: 0, profile: 'straight', innerDiameter: 62, height: 250, footprint: 124, topOuter: 96 }],
+  ['Sand dunes', { shape: 'dunes', sides: 6, depth: 6, pitch: 20, seed: 2, twist: 0, profile: 'flare', innerDiameter: 60, height: 240, footprint: 134, topOuter: 86 }],
+  ['Contour lines', { shape: 'topo', sides: 5, depth: 5, pitch: 44, seed: 4, twist: 0, profile: 'scurve', innerDiameter: 60, height: 240, footprint: 130, topOuter: 88 }],
+  ['Brain coral', { shape: 'coral', sides: 14, depth: 7, pitch: 20, seed: 6, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 220, footprint: 118, belly: 144, topOuter: 70 }],
+  ['Glaze drips', { shape: 'drips', sides: 12, depth: 12, pitch: 24, seed: 5, twist: 0, profile: 'bottle', innerDiameter: 46, height: 240, footprint: 106, belly: 134, topOuter: 64 }],
+  ['River pebbles', { shape: 'pebbles', sides: 11, depth: 7, pitch: 24, seed: 9, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 220, footprint: 118, belly: 142, topOuter: 70 }],
 ];
 
 const SHAPES = [
@@ -235,7 +241,10 @@ const SHAPES = [
   // surface patterns
   ['chevron', 'Origami'], ['diamond', 'Diamond'], ['lattice', 'Lattice'], ['scales', 'Scales'], ['petals', 'Petals'],
   ['bricks', 'Bricks'], ['bamboo', 'Bamboo'], ['voronoi', 'Voronoi'], ['bubbles', 'Bubbles'], ['hammered', 'Hammered'],
-  ['weave', 'Weave'], ['waves', 'Ripples'], ['honeycomb', 'Honeycomb'], ['image', 'Image'],
+  ['weave', 'Weave'], ['waves', 'Ripples'], ['honeycomb', 'Honeycomb'],
+  // organic
+  ['bark', 'Bark'], ['dunes', 'Dunes'], ['topo', 'Contours'], ['coral', 'Coral'], ['drips', 'Drips'], ['pebbles', 'Pebbles'],
+  ['image', 'Image'],
 ];
 const SHAPE_NAME = Object.fromEntries(SHAPES);
 const PROFILES = [
@@ -262,6 +271,12 @@ const SWATCH = {
   bricks: `${BG}<path d="M3 10h26M3 17h26M3 24h26M12 3v7M24 3v7M6 10v7M18 10v7M12 17v7M24 17v7M6 24v5M18 24v5" ${ST} stroke-width="1.4"/>`,
   bubbles: `${BG}<g fill="#a9c6b8" stroke="#3d6b5a" stroke-width=".8"><circle cx="9" cy="10" r="4.5"/><circle cx="21" cy="8" r="3"/><circle cx="20" cy="19" r="5"/><circle cx="8" cy="23" r="2.5"/><circle cx="26" cy="27" r="2"/></g>`,
   petals: `${BG}<g fill="#c4d8ce" stroke="#3d6b5a" stroke-width="1"><path d="M10 29C4 22 6 15 10 10c4 5 6 12 0 19zM22 29c-6-7-4-14 0-19 4 5 6 12 0 19z"/><path d="M16 22c-6-7-4-14 0-19 4 5 6 12 0 19z"/></g>`,
+  bark: `${BG}<path d="M7 3c-1 6 2 9 0 15s1 8 0 11M14 3c2 5-1 9 1 13s-1 9 0 13M21 3c-1 4 2 8 0 12s1 10 0 14M27 3c1 6-2 10 0 15" ${ST} stroke-width="1.8"/>`,
+  dunes: `${BG}<path d="M3 9c5-1 9-4 14-3s8 3 12 2M3 16c6 0 9-4 15-3s7 3 11 2M3 23c4-1 10-4 15-3s7 3 11 1" ${ST} stroke-width="1.6"/>`,
+  topo: `${BG}<path d="M16 9c5 0 8 3 7 7s-6 5-9 3-5-4-3-7 2-3 5-3zM16 13c2 0 3 1 3 2.5S17 18 15.5 17 13 14 16 13zM4 26c4-4 8-3 12-1s9 0 13-3M4 6c3 1 4 4 3 8s-1 7-4 9" ${ST} stroke-width="1.3"/>`,
+  coral: `${BG}<path d="M5 6c4 0 4 5 8 5s3-6 8-6 5 4 6 4M4 12c3 3 6 4 9 4s4-3 8-3 5 4 8 3M5 18c3-1 4 3 7 3s3-3 6-2 3 4 6 3 3-2 5-2M4 24c4 0 4 3 8 3s5-4 9-3 4 3 7 2" ${ST} stroke-width="1.5"/>`,
+  drips: `${BG}<path d="M3 3h26v5c-1 0-1 4-2 4s-1-4-2-4-1 12-3 12-2-12-3-12-1 6-3 6-2-6-3-6-1 16-3 16-2-16-3-16-1 7-3 7-2-7-3-7z" fill="#a9c6b8" stroke="#3d6b5a" stroke-width=".8"/>`,
+  pebbles: `${BG}<g fill="#a9c6b8" stroke="#3d6b5a" stroke-width=".8"><ellipse cx="9" cy="8" rx="5" ry="4"/><ellipse cx="21" cy="9" rx="6" ry="4.5"/><ellipse cx="7" cy="18" rx="3.5" ry="4.5"/><ellipse cx="17" cy="19" rx="5.5" ry="4.5"/><ellipse cx="26" cy="20" rx="3" ry="4"/><ellipse cx="11" cy="26" rx="6" ry="3"/><ellipse cx="23" cy="27" rx="4.5" ry="2.5"/></g>`,
   image: `${BG}<path d="M6 25l7-9 5 6 3-3 5 6z" fill="#3d6b5a"/><circle cx="22" cy="10" r="3" fill="#3d6b5a"/>`,
   honeycomb: `${BG}<path d="M9 4l4 2.5v5L9 14l-4-2.5v-5zM19 4l4 2.5v5L19 14l-4-2.5v-5zM14 13l4 2.5v5L14 23l-4-2.5v-5zM24 13l4 2.5v5L24 23l-4-2.5v-5zM4 13l4 2.5v5L4 23M9 22l4 2.5V29M19 22l4 2.5V29" ${ST} stroke-width="1.2"/>`,
 };
@@ -281,7 +296,7 @@ const PRINTERS = {
 
 const NO_DEPTH = ['round', 'polygon', 'faceted', 'squircle', 'reuleaux'];
 const PITCHED = ['chevron', 'diamond', 'lattice', 'voronoi', 'weave', 'waves', 'honeycomb', 'scales', 'bamboo', 'rope',
-  'hammered', 'wavyribs', 'bricks', 'bubbles', 'petals'];
+  'hammered', 'wavyribs', 'bricks', 'bubbles', 'petals', 'bark', 'dunes', 'topo', 'coral', 'drips', 'pebbles'];
 const has = (...list) => (p) => list.includes(p.shape) || list.includes(p.blend);
 const bottleish = (p) => ['bottle', 'teardrop', 'shouldered'].includes(p.profile);
 const shapeOpts = [['none', 'None'], ...SHAPES];
@@ -293,7 +308,7 @@ const CTL = {
     { k: 'pitch', label: 'Pattern height', hint: 'mm per repeat', min: 6, max: 80, step: 1, show: has(...PITCHED) },
     { k: 'rows', label: 'Facet rows', min: 2, max: 20, step: 1, show: (p) => p.shape === 'faceted' && p.blend === 'none' },
     { k: 'jitter', label: 'Irregularity %', hint: 'randomise facets', min: 0, max: 100, step: 5, show: (p) => p.shape === 'faceted' && p.blend === 'none' },
-    { k: 'seed', label: 'Random seed', min: 1, max: 99, step: 1, show: (p) => (p.shape === 'faceted' && p.jitter > 0) || has('voronoi', 'hammered', 'bubbles')(p) },
+    { k: 'seed', label: 'Random seed', min: 1, max: 99, step: 1, show: (p) => (p.shape === 'faceted' && p.jitter > 0) || has('voronoi', 'hammered', 'bubbles', 'bark', 'dunes', 'topo', 'coral', 'drips', 'pebbles')(p) },
     { k: 'twist', label: 'Twist', hint: 'degrees, bottom to top', min: -360, max: 360, step: 5 },
   ],
   'c-image': [
@@ -676,7 +691,7 @@ function update() {
   geo.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
   geo.setIndex(new THREE.BufferAttribute(g.indices, 1));
   const smoothShapes = ['round', 'fluted', 'swoosh', 'waves', 'weave', 'voronoi', 'honeycomb', 'squircle', 'flower', 'reuleaux',
-    'bamboo', 'rope', 'hammered', 'wavyribs', 'bubbles', 'image'];
+    'bamboo', 'rope', 'hammered', 'wavyribs', 'bubbles', 'image', 'bark', 'dunes', 'topo', 'coral', 'drips', 'pebbles'];
   const soft = smoothShapes.includes(P.shape) && (P.blend === 'none' || smoothShapes.includes(P.blend));
   geo = toCreasedNormals(geo, THREE.MathUtils.degToRad(soft ? 50 : 20));
   applyFinish(geo, P.height);

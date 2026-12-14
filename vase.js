@@ -21,7 +21,7 @@
   const SECTION_SHAPES = ['round', 'polygon', 'squircle', 'flower', 'reuleaux', 'star', 'fluted', 'pleated', 'sawtooth'];
   const EXACT_SHAPES = ['faceted', 'chevron', 'diamond', 'lattice'];
   const FIELD_SHAPES = ['swoosh', 'voronoi', 'weave', 'waves', 'honeycomb', 'scales', 'bamboo', 'rope', 'hammered',
-    'wavyribs', 'bricks', 'bubbles', 'petals', 'image'];
+    'wavyribs', 'bricks', 'bubbles', 'petals', 'bark', 'dunes', 'topo', 'coral', 'drips', 'pebbles', 'image'];
   const SHAPES = [...SECTION_SHAPES, ...EXACT_SHAPES, ...FIELD_SHAPES];
 
   // ---------- z-independent cross-sections ----------
@@ -98,6 +98,26 @@
     for (let i = 0; i < 4096; i++) min = Math.min(min, f((TAU * i) / 4096));
     for (const a of angles) min = Math.min(min, f(a));
     return { f: (p) => f(p) / min, angles };
+  }
+
+  // Gradient noise that repeats every P units in x (so it wraps around the
+  // vase without a seam), roughly in [-1, 1].
+  function gnoise(x, y, P, seed) {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    const g = (cx, cy, dx, dy) => { const a = TAU * hash(mod(cx, P), cy, seed); return Math.cos(a) * dx + Math.sin(a) * dy; };
+    const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+    const a = g(ix, iy, fx, fy) + u * (g(ix + 1, iy, fx - 1, fy) - g(ix, iy, fx, fy));
+    const b = g(ix, iy + 1, fx, fy - 1) + u * (g(ix + 1, iy + 1, fx - 1, fy - 1) - g(ix, iy + 1, fx, fy - 1));
+    return 1.4 * (a + v * (b - a));
+  }
+  // Fractal noise: octaves double the frequency, so P stays a whole number.
+  function fbm(x, y, P, seed, oct) {
+    let s = 0, amp = 1, norm = 0;
+    for (let o = 0; o < oct; o++) {
+      s += amp * gnoise(x, y, P, seed + 17 * o); norm += amp;
+      x *= 2; y *= 2; P *= 2; amp *= 0.5;
+    }
+    return s / norm;
   }
 
   // ---------- continuous relief fields: g(phi, t) >= 1 ----------
@@ -255,6 +275,74 @@
             if (dxw < half) return 1 + d * (0.3 + 0.7 * Math.sqrt(1 - (dxw / half) ** 2) * (0.5 + 0.5 * v));
           }
           return 1 + d * 0.3;
+        };
+      }
+      case 'bark': { // tree bark: raised plates split by meandering vertical furrows
+        const seed = Math.round(p.seed || 1);
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = (t * H) / pitch;
+          const wx = x + 0.45 * fbm(x, y * 0.25, n, seed + 50, 2);
+          const v = fbm(wx, y * 0.18, n, seed, 2);
+          const grain = 0.85 + 0.15 * gnoise(2 * x, y * 1.5, 2 * n, seed + 90);
+          return 1 + d * Math.sqrt(smooth(0.0, 0.22, Math.abs(v))) * grain;
+        };
+      }
+      case 'dunes': { // wind-blown sand ripples: gentle rise, sharper fall
+        const seed = Math.round(p.seed || 1);
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = (t * H) / pitch;
+          const f = mod(y + 0.55 * fbm(x, y * 0.35, n, seed, 3), 1);
+          return 1 + d * (f < 0.78 ? smooth(0, 0.78, f) : 1 - smooth(0.78, 1, f));
+        };
+      }
+      case 'topo': { // contour lines of an imaginary landscape
+        const seed = Math.round(p.seed || 1);
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = (t * H) / pitch;
+          const v = fbm(x, y * 0.4, n, seed, 2) * 3 + y * 0.3;
+          const e = Math.min(mod(v, 1), 1 - mod(v, 1));
+          return 1 + d * (1 - smooth(0.05, 0.11, e));
+        };
+      }
+      case 'coral': { // brain coral: winding parallel grooves
+        const seed = Math.round(p.seed || 1);
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = (t * H) / pitch;
+          const wx = x + 0.4 * gnoise(x, y, n, seed + 40), wy = y + 0.4 * gnoise(x, y, n, seed + 41);
+          const v = gnoise(wx, wy * 0.5, n, seed) * 2.6 + 0.3 * gnoise(2 * x, y, 2 * n, seed + 7);
+          return 1 + d * Math.pow(0.5 + 0.5 * Math.cos(TAU * v), 0.7);
+        };
+      }
+      case 'drips': { // glaze running down from the rim with rounded tips
+        const seed = Math.round(p.seed || 1), Yt = H / pitch;
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = (t * H) / pitch;
+          let h = smooth(Yt - 0.7, Yt - 0.35, y); // band along the rim
+          const ix = Math.floor(x);
+          for (let i = ix - 1; i <= ix + 1; i++) {
+            const k = mod(i, n);
+            const w = 0.28 + 0.18 * hash(k, 0, seed + 2);
+            const c = i + 0.5 + 0.25 * (hash(k, 0, seed + 3) - 0.5);
+            const tip = Yt * (1 - (0.2 + 0.7 * hash(k, 0, seed + 4)));
+            const dist = Math.hypot(x - c, Math.max(0, tip - y) * 0.6) / w;
+            if (dist < 1) h = Math.max(h, Math.sqrt(1 - dist * dist));
+          }
+          return 1 + d * h;
+        };
+      }
+      case 'pebbles': { // packed river stones: soft rounded cells
+        const seed = Math.round(p.seed || 1);
+        return (phi, t) => {
+          const x = (n * mod(phi, TAU)) / TAU, y = (t * H) / pitch;
+          const ix = Math.floor(x), iy = Math.floor(y);
+          let f1 = 9, f2 = 9, tall = 1;
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const cx = ix + dx, cy = iy + dy, hx = mod(cx, n);
+            const px = cx + 0.15 + 0.7 * hash(hx, cy, seed), py = cy + 0.15 + 0.7 * hash(hx, cy, seed + 31);
+            const ex = (x - px) * 1.15, dist = Math.hypot(ex, y - py);
+            if (dist < f1) { f2 = f1; f1 = dist; tall = 0.65 + 0.35 * hash(hx, cy, seed + 8); } else if (dist < f2) f2 = dist;
+          }
+          return 1 + d * tall * Math.sqrt(smooth(0.02, 0.45, f2 - f1));
         };
       }
       case 'image': { // grayscale picture wrapped around: light = raised (or inverted)
