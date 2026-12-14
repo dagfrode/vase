@@ -16,5 +16,6 @@ A browser tool for designing 3D-printable vases: a geometric outside, a stem-fri
 ## Files
 - `index.html`: UI and 3D preview ([three.js](https://threejs.org) r187 from a CDN)
 - `vase.js`: geometry, mass/stability maths and STL writer, no dependencies (also runs in Node)
+- `og.png`: link preview image (Open Graph, 1200×630) for Slack, social media and chat apps
 
 No build step: open `index.html` in a browser.
