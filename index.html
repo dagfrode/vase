@@ -188,14 +188,14 @@ const DEFAULTS = {
   profile: 'flare', steps: 4, belly: 150, lean: 0, wobble: 0,
   innerDiameter: 70, height: 250, footprint: 140, topOuter: 90, wall: 3, base: 25,
   hollow: false, pocket: false, ballast: '4.6', pocketFloor: 3, pocketRoof: 3,
-  stemCount: 12, stemD: 7, stemLength: 600, showInsert: false, holeD: 10,
+  dry: false, stemCount: 12, stemD: 7, stemLength: 600, showInsert: false, holeD: 10,
   baseInfill: 100, bodyInfill: 15, water: 60, flowerMass: 400, flowerHeight: 350, material: '1.24',
   printer: 'bambu', bedX: 256, bedY: 256, bedZ: 256, flow: 15,
   finish: 'matte', color: '#7fa898', color2: '#d9c79a',
 };
 const P = { ...DEFAULTS };
 // settings that belong to the user's setup, not the design: kept when a look is applied
-const SETUP = ['stemCount', 'stemD', 'stemLength', 'showInsert', 'holeD', 'baseInfill', 'bodyInfill', 'water',
+const SETUP = ['dry', 'stemCount', 'stemD', 'stemLength', 'showInsert', 'holeD', 'baseInfill', 'bodyInfill', 'water',
   'flowerMass', 'flowerHeight', 'material', 'printer', 'bedX', 'bedY', 'bedZ', 'flow', 'finish', 'color', 'color2', 'ballast'];
 
 const PRESETS = [
@@ -230,7 +230,7 @@ const PRESETS = [
   ['Brain coral', { shape: 'coral', sides: 14, depth: 7, pitch: 20, seed: 6, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 220, footprint: 118, belly: 144, topOuter: 70 }],
   ['Glaze drips', { shape: 'drips', sides: 12, depth: 12, pitch: 24, seed: 5, twist: 0, profile: 'bottle', innerDiameter: 46, height: 240, footprint: 106, belly: 134, topOuter: 64 }],
   ['River pebbles', { shape: 'pebbles', sides: 11, depth: 7, pitch: 24, seed: 9, twist: 0, profile: 'teardrop', innerDiameter: 50, height: 220, footprint: 118, belly: 142, topOuter: 70 }],
-  ['Bud vase', { shape: 'fluted', sides: 12, depth: 10, twist: 60, profile: 'bottle', innerDiameter: 10, height: 100, footprint: 44, belly: 50, topOuter: 18, wall: 1.6, base: 14, stemCount: 3, stemD: 3, stemLength: 180, flowerMass: 30, flowerHeight: 100, holeD: 4 }],
+  ['Bud vase', { shape: 'fluted', sides: 12, depth: 10, twist: 60, profile: 'bottle', innerDiameter: 10, height: 100, footprint: 44, belly: 50, topOuter: 18, wall: 1.6, base: 14, dry: true, stemCount: 5, stemD: 2, stemLength: 180, flowerMass: 15, flowerHeight: 100, holeD: 4 }],
 ];
 
 const SHAPES = [
@@ -346,6 +346,7 @@ const CTL = {
     { k: 'pocketRoof', label: 'Pocket roof', hint: 'mm', min: 1, max: 10, step: 0.2, show: (p) => p.pocket },
   ],
   'c-stems': [
+    { k: 'dry', type: 'check', label: 'Dried or artificial flowers', hint: 'no water: thinner walls are fine, no sealing needed' },
     { k: 'stemCount', label: 'Number of stems', min: 1, max: 60, step: 1 },
     { k: 'stemD', label: 'Stem thickness', hint: 'mm; roses ≈ 6–8', min: 2, max: 20, step: 0.5 },
     { k: 'stemLength', label: 'Stem length', hint: 'mm, cut length', min: 60, max: 1200, step: 10 },
@@ -358,7 +359,7 @@ const CTL = {
     { k: 'material', type: 'select', label: 'Material', options: [['1.24', 'PLA (1.24 g/cm³)'], ['1.27', 'PETG (1.27 g/cm³)'], ['1.07', 'ASA (1.07 g/cm³)'], ['1.15', 'Resin (1.15 g/cm³)']] },
     { k: 'baseInfill', label: 'Base infill %', hint: 'or set bottom shell = base', min: 0, max: 100, step: 5 },
     { k: 'bodyInfill', label: 'Body infill %', min: 0, max: 100, step: 5, show: (p) => !p.hollow },
-    { k: 'water', label: 'Water level %', min: 0, max: 100, step: 5 },
+    { k: 'water', label: 'Water level %', min: 0, max: 100, step: 5, show: (p) => !p.dry },
     { k: 'flowerMass', label: 'Bouquet mass', hint: 'g; a long-stem rose ≈ 35 g', min: 0, max: 2000, step: 10 },
     { k: 'flowerHeight', label: 'Stems above rim', hint: 'mm', min: 0, max: 900, step: 10 },
   ],
@@ -617,11 +618,13 @@ $('imgFile').addEventListener('change', (e) => {
   img.src = URL.createObjectURL(file);
 });
 
+const wet = (p) => (p.dry ? 0 : p.water); // water level % actually in the vase
+
 function analyse(p) {
   const g = V.build(params(p));
   const density = +p.material;
   const pm = V.printedMass(g, { shell: 1.2, baseInfill: p.baseInfill / 100, bodyInfill: p.hollow ? 1 : p.bodyInfill / 100, density, ballast: p.pocket ? +p.ballast : 0 });
-  const w = V.water(g, p.water / 100);
+  const w = V.water(g, wet(p) / 100);
   const parts = [[pm.grams, pm.comZ, pm.comX], [w.ml, w.comZ, w.comX], [p.flowerMass, p.height + p.flowerHeight * 0.6, g.innerCx(p.height)]];
   const comb = (list) => { let m = 0, z = 0, x = 0; for (const [mm, zz, xx] of list) { m += mm; z += mm * zz; x += mm * xx; } return { m, z: z / m, x: x / m }; };
   const empty = comb(parts.slice(0, 1)), filled = comb(parts.slice(0, 2)), all = comb(parts);
@@ -700,9 +703,9 @@ function update() {
   vaseFront.geometry = geo; vaseBack.geometry = geo;
 
   // water: a lathe following the cavity
-  const wh = (P.height - g.base) * P.water / 100;
-  waterMesh.visible = P.water > 0;
-  if (P.water > 0) {
+  const wh = (P.height - g.base) * wet(P) / 100;
+  waterMesh.visible = wet(P) > 0;
+  if (wet(P) > 0) {
     const pts = [new THREE.Vector2(0, g.base)];
     for (let i = 0; i <= 30; i++) { const z = g.base + (wh * i) / 30; pts.push(new THREE.Vector2(Math.max(0.1, g.innerR(z) - 0.4), z)); }
     pts.push(new THREE.Vector2(0, g.base + wh));
@@ -771,7 +774,7 @@ function renderStats(A) {
     <dl>
       <dt>Outer size</dt><dd>${fmt(m.sizeX)} × ${fmt(m.sizeY)} × ${fmt(P.height)} mm</dd>
       <dt>Opening</dt><dd>Ø${fmt(g.innerR(P.height) * 2)} mm</dd>
-      <dt>Water capacity</dt><dd>${fmt(w.capacity)} ml</dd>
+      ${P.dry ? '' : `<dt>Water capacity</dt><dd>${fmt(w.capacity)} ml</dd>`}
     </dl>
     <h2>Print</h2>
     <dl>
@@ -782,14 +785,14 @@ function renderStats(A) {
     </dl>
     <h2>Stability</h2>
     <dl>
-      <dt>Total weight, full</dt><dd>${fmt(A.all.m)} g</dd>
+      <dt>Total weight${P.dry ? ', with bouquet' : ', full'}</dt><dd>${fmt(A.all.m)} g</dd>
       <dt>Centre of mass, empty</dt><dd>${fmt(A.empty.z)} mm</dd>
-      <dt>With water + bouquet</dt><dd>${fmt(A.all.z)} mm</dd>
+      <dt>${P.dry ? 'With bouquet' : 'With water + bouquet'}</dt><dd>${fmt(A.all.z)} mm</dd>
     </dl>
-    <div>Tipping angle, full: <b>${fmt(tipAll, 1)}°</b></div>
+    <div>Tipping angle${P.dry ? ', with bouquet' : ', full'}: <b>${fmt(tipAll, 1)}°</b></div>
     <div class="bar" role="img" aria-label="Tipping angle ${fmt(tipAll, 1)} degrees"><i style="width:${Math.min(100, Math.max(0, tipAll) / 35 * 100)}%;background:${verdict[1]}"></i></div>
     <div class="verdict" style="color:${verdict[1]}">${verdict[0]}</div>
-    <div class="note">Empty ${fmt(A.tipEmpty, 1)}° · with water ${fmt(A.tipFilled, 1)}°. Red dot: combined centre of mass. Aim for 15° or more.</div>
+    <div class="note">Empty ${fmt(A.tipEmpty, 1)}°${P.dry ? '' : ` · with water ${fmt(A.tipFilled, 1)}°`}. Red dot: combined centre of mass. Aim for 15° or more.</div>
     ${warns.map((x) => `<div class="warn">${x}</div>`).join('')}`;
 }
 
@@ -797,17 +800,23 @@ function renderNotes(A) {
   const { g } = A;
   const ov = V.overhangs(g);
   const line = 0.42;
-  const walls = Math.max(3, Math.ceil(P.wall / line));
+  const walls = Math.max(P.dry ? 2 : 3, Math.ceil(P.wall / line));
   const notes = [];
-  notes.push(`<b>Watertight walls:</b> use at least ${walls} perimeters (${fmt(walls * line, 1)} mm with a 0.42 mm line). Fewer than 3 tends to seep.`);
+  if (P.dry) notes.push(`<b>Walls:</b> ${walls} perimeters (${fmt(walls * line, 1)} mm with a 0.42 mm line). It holds no water, so it need not be watertight.`);
+  else notes.push(`<b>Watertight walls:</b> use at least ${walls} perimeters (${fmt(walls * line, 1)} mm with a 0.42 mm line). Fewer than 3 tends to seep.`);
   notes.push(`<b>Solid, heavy base:</b> set bottom shell thickness to ${fmt(g.base)} mm (or a 100% infill modifier up to ${fmt(g.base)} mm). That makes the whole base solid in one setting.`);
   if (P.pocket && g.pocket) notes.push(`<b>Ballast:</b> add a pause at Z ≈ ${fmt(pauseZ(g.pocket), 1)} mm (the first layer of the pocket roof). Fill the pocket level to the top, so the roof prints straight onto the ballast, then resume.`);
   if (P.hollow) notes.push('<b>Hollow sides:</b> the walls are thin and solid, so perimeters fill them: infill does not matter above the base.');
   else notes.push(`<b>Body:</b> ${P.bodyInfill}% infill keeps the sides light, so the weight stays in the base. Gyroid infill is strong and quiet.`);
   if (ov.steepArea > 50) notes.push(`<span class="warn"><b>Overhangs:</b> some surfaces lean out ${ov.angle}° from vertical (worst around ${fmt(ov.worstZ)} mm high). Above about 50° they droop: reduce the relief depth, the steps or the belly, or enable supports.</span>`);
   else notes.push(`<b>Overhangs:</b> steepest ≈ ${ov.angle}° from vertical, which prints without supports.`);
-  notes.push('<b>Material:</b> PETG holds water best and doesn\'t soften in sun; PLA is fine indoors. For peace of mind, coat the inside with thin epoxy or a clear sealant, or drop in a glass test tube or jar.');
-  notes.push('<b>Test it:</b> leave it full of water overnight on a paper towel before it goes on furniture.');
+  if (P.dry) {
+    notes.push('<b>Material:</b> any filament works: PLA is fine, matte or silk. No sealing or water test needed.');
+    notes.push('<b>Holding the stems:</b> a spoon of sand, rice or a bit of dry floral foam in the cavity keeps a few light stems standing where you place them, and adds weight low down.');
+  } else {
+    notes.push('<b>Material:</b> PETG holds water best and doesn\'t soften in sun; PLA is fine indoors. For peace of mind, coat the inside with thin epoxy or a clear sealant, or drop in a glass test tube or jar.');
+    notes.push('<b>Test it:</b> leave it full of water overnight on a paper towel before it goes on furniture.');
+  }
   if (P.finish === 'dual' || P.finish === 'silk') notes.push('<b>Silk filament:</b> print a bit slower and hotter and add a perimeter: silk is weaker between layers.');
   $('notes').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
 }
@@ -816,13 +825,13 @@ function renderNotes(A) {
 $('fit').addEventListener('click', () => {
   const N = P.stemCount, d = P.stemD, L = P.stemLength;
   // opening: the stems fill about a quarter of its area; then make sure the insert has a hole per stem
-  let inner = Math.max(8, Math.round(d * Math.sqrt(N / 0.25)));
+  let inner = Math.max(8, Math.round(d * Math.sqrt(N / (P.dry ? 0.45 : 0.25)))); // dry stems can be packed tighter
   while (V.insertLayout(inner / 2, P.holeD, 2.4).centers.length < N && inner < 180) inner += 2;
   P.innerDiameter = inner;
   P.height = Math.round(Math.min(P.bedZ, Math.max(60, 0.45 * L)));
   P.topOuter = Math.max(P.topOuter, inner + 2 * P.wall + 8);
   if (bottleish(P)) P.belly = Math.max(P.belly, P.topOuter + 20);
-  P.flowerMass = Math.round(N * (d >= 6 ? 35 : 15));
+  P.flowerMass = Math.round(N * (P.dry ? 4 : d >= 6 ? 35 : 15)); // a dried stem weighs a few grams
   P.flowerHeight = clean('flowerHeight', Math.round(L - (P.height - P.base)));
   // widen the base, then add a pocket, then thicken the base, until the full vase tips at 18° or more
   let A = analyse(P), guard = 0;
