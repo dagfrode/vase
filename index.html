@@ -54,6 +54,10 @@
   .shapes button svg { display: block; margin: 0 auto 2px; }
   .shapes button[aria-pressed=true] { border-color: var(--accent); background: var(--soft); box-shadow: inset 0 0 0 1px var(--accent); }
   .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 8px; }
+  .seg button { border: 1px solid var(--line); background: #faf8f5; border-radius: 8px; padding: 7px 6px; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--ink); text-align: center; }
+  .seg button small { display: block; color: var(--muted, #777); font-size: 11px; }
+  .seg button[aria-pressed=true] { border-color: var(--accent); background: var(--soft); box-shadow: inset 0 0 0 1px var(--accent); }
   .chip { border: 1px solid var(--line); background: #faf8f5; border-radius: 999px; padding: 4px 11px; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--ink); }
   .chip:hover { border-color: var(--accent); }
   .btns { display: flex; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
@@ -97,6 +101,15 @@
     <h1>Geometric Vase Generator</h1>
     <p class="sub">A geometric outside, a stem-friendly inside, and a heavy base so it won't tip.</p>
 
+    <details open><summary>Start here</summary><div class="sect">
+      <div class="seg" id="flowerKind" role="group" aria-label="Kind of flowers">
+        <button type="button" data-dry="0"><b>Fresh flowers</b><small>in water</small></button>
+        <button type="button" data-dry="1"><b>Dried or artificial</b><small>no water</small></button>
+      </div>
+      <div id="c-start"></div>
+      <p class="hint" id="autoInfo">Pick the flowers, the opening and the height: the rest is sized for you to stand steady. Then pick a look and fine-tune anything below.</p>
+    </div></details>
+
     <details open><summary>Start from a look</summary><div class="sect">
       <div class="presets" id="presets"></div>
     </div></details>
@@ -106,7 +119,7 @@
       <div id="c-profile"></div>
     </div></details>
 
-    <details open><summary>Dimensions (mm)</summary><div class="sect" id="c-dim"></div></details>
+    <details><summary>Fine-tune sizes (mm)</summary><div class="sect" id="c-dim"></div></details>
 
     <details open><summary>Shape &amp; pattern</summary><div class="sect">
       <div class="shapes" id="shapes"></div>
@@ -329,10 +342,11 @@ const CTL = {
     { k: 'lean', label: 'Lean', hint: 'mm sideways at the top', min: -60, max: 60, step: 1 },
     { k: 'wobble', label: 'Organic wobble %', hint: 'uneven, hand-made bulge', min: 0, max: 40, step: 1 },
   ],
+  'c-start': [
+    { k: 'innerDiameter', label: 'Inner diameter', hint: 'mm, the stem opening', min: 6, max: 200, step: 1 },
+    { k: 'height', label: 'Height', hint: 'mm', min: 40, max: 500, step: 1 },
+  ],
   'c-dim': [
-    { k: 'dry', type: 'check', label: 'Dried or artificial flowers', hint: 'no water: thinner walls are fine, no sealing needed' },
-    { k: 'innerDiameter', label: 'Inner diameter', hint: 'the stem opening', min: 6, max: 200, step: 1 },
-    { k: 'height', label: 'Height', min: 40, max: 500, step: 1 },
     { k: 'footprint', label: 'Footprint width', hint: 'narrowest width at the base', min: 12, max: 300, step: 1 },
     { k: 'topOuter', label: 'Top outer width', hint: 'neck width on bottles', min: 10, max: 300, step: 1 },
     { k: 'wall', label: 'Min wall', min: 1.2, max: 15, step: 0.2 },
@@ -432,10 +446,73 @@ function clean(k, v) {
   if (ENUMS[k]) return ENUMS[k].includes(v) ? v : DEFAULTS[k];
   return v;
 }
+const START = ['dry', 'innerDiameter', 'height'];
+let autoTimer = 0;
 function set(k, v) {
   P[k] = clean(k, v);
   if (k === 'printer' && PRINTERS[v][1]) [, P.bedX, P.bedY, P.bedZ, P.flow] = PRINTERS[v];
+  if (START.includes(k)) { clearTimeout(autoTimer); autoTimer = setTimeout(() => { autoSize(); schedule(); }, 150); }
   schedule();
+}
+for (const b of $('flowerKind').children) b.addEventListener('click', () => set('dry', b.dataset.dry === '1'));
+
+// ---------------------------------------------------------------- auto sizing
+// From the flowers, the opening and the height, size everything else: wall, base,
+// stems, pattern scale, and the widths (in the proportions of the current look),
+// widened until the full vase tips at 18° or more.
+let LOOK = { ...DEFAULTS };
+function autoSize() {
+  const D = P.innerDiameter, H = P.height, dry = P.dry, L = LOOK;
+  const r1 = (x) => Math.round(x * 5) / 5, r10 = (x) => Math.round(x / 10) * 10;
+  const lim = (x, a, b) => Math.min(b, Math.max(a, x));
+  const kZ = H / L.height;
+  P.wall = r1(lim(H * 0.012, dry ? 1.6 : 2.4, dry ? 2.4 : 3.6));
+  P.base = Math.round(lim(H * (dry ? 0.12 : 0.1), 6, 40));
+  P.pitch = clean('pitch', Math.round(L.pitch * kZ));
+  P.lean = clean('lean', Math.round(L.lean * kZ));
+  // stems: dried bunches pack tighter and weigh a few grams a stem
+  if (dry) {
+    P.stemD = clean('stemD', Math.round(lim(D / 4, 1.5, 4) * 2) / 2);
+    P.stemCount = clean('stemCount', Math.max(1, Math.min(40, Math.floor(0.45 * (D / P.stemD) ** 2))));
+    P.stemLength = clean('stemLength', r10(H * 1.8));
+    P.flowerMass = clean('flowerMass', r10(Math.max(10, P.stemCount * 4)));
+  } else {
+    P.stemD = D >= 40 ? 7 : D >= 20 ? 5 : 3;
+    P.stemCount = clean('stemCount', Math.max(1, Math.min(60, Math.floor(0.25 * (D / P.stemD) ** 2))));
+    P.stemLength = clean('stemLength', r10(Math.max(150, H * 2.4)));
+    P.flowerMass = clean('flowerMass', r10(P.stemCount * (P.stemD >= 6 ? 35 : 15)));
+  }
+  P.flowerHeight = clean('flowerHeight', r10(P.stemLength - (H - P.base)));
+  P.holeD = clean('holeD', P.stemD + 3);
+  // widths in the look's proportions
+  const minOuter = D + 2 * P.wall;
+  const kTop = L.topOuter / L.footprint, kBelly = L.belly / L.footprint;
+  const widest = Math.max(1, kTop, bottleish(P) ? kBelly : 0);
+  const fpMax = Math.max(minOuter + 4, Math.floor((Math.min(P.bedX, P.bedY) - 10) / widest));
+  const setW = (fp) => {
+    P.footprint = clean('footprint', Math.round(fp));
+    P.topOuter = clean('topOuter', Math.max(Math.ceil(minOuter + 2), Math.round(fp * kTop)));
+    P.belly = clean('belly', Math.max(P.topOuter, Math.round(fp * kBelly)));
+  };
+  // a plain round body of the same size is close enough for the weight, and quick
+  const tip = () => analyse({ ...P, shape: 'round', blend: 'none' }).tipAll;
+  const AIM = 18;
+  P.pocket = false;
+  let fp = Math.min(fpMax, Math.max(minOuter + 4, L.footprint * kZ));
+  setW(fp);
+  if (tip() < AIM) {
+    setW(fpMax);
+    if (tip() >= AIM) { // smallest footprint that is stable enough
+      let lo = fp, hi = fpMax;
+      for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; setW(mid); if (tip() >= AIM) hi = mid; else lo = mid; }
+      setW(hi);
+    } else {
+      P.pocket = true;
+      for (let i = 0; i < 8 && tip() < AIM && P.base < 60; i++) P.base += 5;
+    }
+  }
+  const t = analyse(P).tipAll;
+  $('autoInfo').innerHTML = `Sized for you: footprint <b>${P.footprint}</b> mm, top <b>${P.topOuter}</b> mm, wall ${P.wall} mm, base ${P.base} mm${P.pocket ? ' with a ballast pocket' : ''}; ${P.stemCount} stems of ${P.stemD} mm. Tips at <b>${fmt(t, 1)}°</b>${dry ? '' : ' when full'}. Pick a look, then fine-tune anything below.`;
 }
 
 // shape picker
@@ -480,8 +557,10 @@ for (const [name, cfg] of PRESETS) {
   $('presets').appendChild(b);
 }
 function applyDesign(cfg) {
-  const keep = Object.fromEntries(SETUP.map((k) => [k, P[k]]));
-  Object.assign(P, DEFAULTS, keep, cfg); // a look may set the stems too
+  const keep = Object.fromEntries([...SETUP, ...START].map((k) => [k, P[k]]));
+  LOOK = { ...DEFAULTS, ...cfg };
+  Object.assign(P, DEFAULTS, cfg, keep); // a look sets the style; your flowers and sizes stay
+  autoSize();
   schedule();
 }
 
@@ -490,6 +569,7 @@ function syncUI() {
   for (const b of shapeHost.children) b.setAttribute('aria-pressed', b.dataset.shape === P.shape);
   $('imgBox').hidden = !has('image')(P);
   for (const b of profileHost.children) b.setAttribute('aria-pressed', b.dataset.profile === P.profile);
+  for (const b of $('flowerKind').children) b.setAttribute('aria-pressed', (b.dataset.dry === '1') === !!P.dry);
 }
 
 // ---------------------------------------------------------------- scene
@@ -896,7 +976,7 @@ function renderSaved() {
     const name = document.createElement('span'); name.textContent = d.name; name.title = d.name;
     const load = document.createElement('button'); load.className = 'btn small ghost'; load.textContent = 'Load';
     load.setAttribute('aria-label', 'Load ' + d.name);
-    load.addEventListener('click', () => { Object.assign(P, DEFAULTS, sanitize(d.p)); $('saveName').value = d.name; schedule(); requestAnimationFrame(fitCamera); });
+    load.addEventListener('click', () => { Object.assign(P, DEFAULTS, sanitize(d.p)); LOOK = { ...P }; $('saveName').value = d.name; schedule(); requestAnimationFrame(fitCamera); });
     const del = document.createElement('button'); del.className = 'btn small ghost'; del.textContent = 'Delete';
     del.setAttribute('aria-label', 'Delete ' + d.name);
     del.addEventListener('click', () => { const l = loadSaved(); l.splice(i, 1); localStorage.setItem(STORE, JSON.stringify(l)); renderSaved(); });
@@ -935,6 +1015,7 @@ try {
   if (hd) Object.assign(P, DEFAULTS, sanitize(decode(hd[1])));
   else if (hp && PRESETS[+hp[1]]) Object.assign(P, DEFAULTS, PRESETS[+hp[1]][1]);
 } catch { /* unreadable link: keep defaults */ }
+LOOK = { ...P }; // proportions to keep when the start sizes change
 resize();
 update();
 fitCamera();
