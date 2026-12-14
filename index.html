@@ -330,6 +330,7 @@ const CTL = {
     { k: 'wobble', label: 'Organic wobble %', hint: 'uneven, hand-made bulge', min: 0, max: 40, step: 1 },
   ],
   'c-dim': [
+    { k: 'dry', type: 'check', label: 'Dried or artificial flowers', hint: 'no water: thinner walls are fine, no sealing needed' },
     { k: 'innerDiameter', label: 'Inner diameter', hint: 'the stem opening', min: 6, max: 200, step: 1 },
     { k: 'height', label: 'Height', min: 40, max: 500, step: 1 },
     { k: 'footprint', label: 'Footprint width', hint: 'narrowest width at the base', min: 12, max: 300, step: 1 },
@@ -346,7 +347,6 @@ const CTL = {
     { k: 'pocketRoof', label: 'Pocket roof', hint: 'mm', min: 1, max: 10, step: 0.2, show: (p) => p.pocket },
   ],
   'c-stems': [
-    { k: 'dry', type: 'check', label: 'Dried or artificial flowers', hint: 'no water: thinner walls are fine, no sealing needed' },
     { k: 'stemCount', label: 'Number of stems', min: 1, max: 60, step: 1 },
     { k: 'stemD', label: 'Stem thickness', hint: 'mm; roses ≈ 6–8', min: 2, max: 20, step: 0.5 },
     { k: 'stemLength', label: 'Stem length', hint: 'mm, cut length', min: 60, max: 1200, step: 10 },
